@@ -6,6 +6,8 @@
 const I18N = {
   en: {
     'app.name': 'Meter Manager',
+        'brand.sub1': 'Track DESCO & NESCO meters',
+    'brand.gm': 'Good morning', 'brand.ga': 'Good afternoon', 'brand.ge': 'Good evening', 'brand.gn': 'Good night',
     'nav.home': 'Home', 'nav.settings': 'Settings', 'nav.help': 'Help & Support', 'nav.about': 'About',
     'drawer.foot': 'Data is fetched directly from the official DESCO portal. We don\'t store your data.',
     'home.title': 'My Meters', 'home.add': 'Add meter', 'home.add.sub': 'Track a DESCO or NESCO prepaid meter',
@@ -135,6 +137,8 @@ const I18N = {
   },
   bn: {
     'app.name': 'মিটার ম্যানেজার',
+        'brand.sub1': 'ডেসকো ও নেসকো মিটার ট্র্যাক করুন',
+    'brand.gm': 'শুভ সকাল', 'brand.ga': 'শুভ অপরাহ্ন', 'brand.ge': 'শুভ সন্ধ্যা', 'brand.gn': 'শুভ রাত্রি',
     'nav.home': 'হোম', 'nav.settings': 'সেটিংস', 'nav.help': 'সাহায্য ও সহায়তা', 'nav.about': 'সম্পর্কে',
     'drawer.foot': 'সরকারি ডেসকো পোর্টাল থেকে সরাসরি তথ্য আনা হয়। আমরা আপনার তথ্য সংরক্ষণ করি না।',
     'home.title': 'আমার মিটারসমূহ', 'home.add': 'মিটার যোগ করুন', 'home.add.sub': 'ডেসকো প্রিপেইড মিটার ট্র্যাক করুন',
@@ -1366,7 +1370,7 @@ async function renderMeterDetail() {
     </div>
     <div class="balance-hero">
       <div class="bh-label"><span>${esc(t('detail.balance'))}</span><span><b style="font-size:11px;letter-spacing:.6px;text-transform:uppercase;color:var(--primary-2)">${m.provider === 'nesco' ? 'NESCO' : 'DESCO'}</b> · ${esc(m.info?.accountNo || m.accountNo || m.consumerNo || '')}</span></div>
-      <div class="bh-amount"${lowBalance(m) && m.balance != null ? ' style="color:#ff6b6b"' : ''}>${m.balance === null ? '––' : fmtBdt(m.balance)}${lowBalance(m) ? ' <span style="font-size:13px;font-weight:700;color:#ff6b6b">' + esc(t('home.low')) + '</span>' : ''}</div>
+      <div class="bh-amount${m.balance != null ? (lowBalance(m) ? ' low' : ' ok') : ''}">${m.balance === null ? '––' : fmtBdt(m.balance)}${lowBalance(m) ? ' <span style="font-size:13px;font-weight:700;color:var(--bal-low)">' + esc(t('home.low')) + '</span>' : ''}</div>
       <div class="bh-meta">
         <span>${esc(t('detail.meter'))}: ${esc(m.info?.meterNo || m.meterNo || m.consumerNo || '–')}</span>
         ${m.avgDailyCost != null ? `<span class="bh-avg">${esc(t('home.avg_day', { v: fmtBdt(m.avgDailyCost) }))}</span>` : ''}
@@ -2034,7 +2038,7 @@ function renderHome() {
              </div>
            </div>
        <div class="mc-number">${esc(m.nickname || m.info?.customerName || m.info?.name || '')}${(m.nickname || m.info?.customerName || m.info?.name) ? '<br>' : ''}${esc(m.accountNo || m.meterNo || m.consumerNo)}</div>
-        <div class="mc-balance ${b !== null && low ? 'low' : ''}" style="${b !== null && low ? 'color:#ff6b6b' : ''}">${(state.updatingForUpdate || m.loading || (m.err && b === null)) ? '--' : (b === null ? '––' : fmtBdt(b))}${low ? ' <span style="font-size:12px;font-weight:700;color:#ff6b6b">' + esc(t('home.low')) + '</span>' : ''}</div>
+        <div class="mc-balance ${b !== null ? (low ? 'low' : 'ok') : ''}">${(state.updatingForUpdate || m.loading || (m.err && b === null)) ? '--' : (b === null ? '––' : fmtBdt(b))}${low ? ' <span style="font-size:12px;font-weight:700;color:var(--bal-low)">' + esc(t('home.low')) + '</span>' : ''}</div>
        <div class="mc-sub"><span>${m.loading ? esc(t('home.avg_day', { v: '--' })) : avg}</span><span>${m.loading ? esc(t('home.last_updated', { t: '--' })) : (m.readingTime ? esc(t('home.last_updated', { t: timeAgo(new Date(m.readingTime).getTime()) })) : (m.updatedAt ? esc(t('home.last_updated', { t: timeAgo(m.updatedAt) })) : esc(t('home.updated_never'))))}</span>${badge}</div>
      </div>`;
   }).join('');
@@ -2295,6 +2299,10 @@ window.addEventListener('resize', () => {
 function showView(name) {
   const prev = currentView;
   currentView = name;
+  /* Settings has its own title bar and back arrow — the app header would just
+     repeat it and eat vertical space, so it is hidden on that view only. */
+  const topbar = document.querySelector('.topbar');
+  if (topbar) topbar.style.display = name === 'settings' ? 'none' : '';
   if (name === 'home' && typeof currentUser !== 'undefined' && !currentUser) {
     currentMeterId = null;
     showApp(); showAuthScreen('auth-screen');
@@ -2384,7 +2392,7 @@ function renderSettings() {
   } catch (e) {}
 
   $('#settingsContent').innerHTML = `
-    <h2 class="section-title" style="margin-bottom:0">${esc(t('settings.title'))}</h2>
+    <h2 class="page-title">${esc(t('settings.title'))}</h2>
     <p class="muted" style="margin-bottom:8px">${esc(t('settings.subtitle'))}</p>
 
     ${profileHtml}
@@ -2510,7 +2518,7 @@ function renderSettings() {
     </div>
 
     <div style="text-align:center;margin-top:40px;padding:16px 0;border-top:1px solid var(--border)">
-      <span style="font-size:11px;color:var(--text-2);font-family:serif;letter-spacing:0.5px">Version ${'1.3.84'} (build ${'995'})</span>
+      <span style="font-size:11px;color:var(--text-2);font-family:serif;letter-spacing:0.5px">Version ${'1.3.85'} (build ${'998'})</span>
     </div>`;
 
   $('#settDeviceTheme').onchange = (e) => {
@@ -2957,12 +2965,70 @@ window.onForcedUpdateClick = async function() {
   }
 };
 
+/* Header rotation (same pattern as the Mess Manager header): every 2s the brand
+   block swaps between the app identity — icon + app name + tagline — and the
+   signed-in user — avatar initial + time-of-day greeting + name. */
+let brandSubTimer = null;
+function brandGreetingKey() {
+  const h = new Date().getHours();
+  if (h < 12) return 'brand.gm';
+  if (h < 17) return 'brand.ga';
+  if (h < 21) return 'brand.ge';
+  return 'brand.gn';
+}
+function brandUserName() {
+  if (!currentUser) return '';
+  return currentUser.displayName || (currentUser.email ? currentUser.email.split('@')[0] : '') || '';
+}
+function startBrandSub() {
+  clearInterval(brandSubTimer);
+  const appFace = document.getElementById('brandApp');
+  const userFace = document.getElementById('brandUser');
+  const sub = document.getElementById('brandSub');
+  if (!appFace || !userFace || !sub) return;
+  const name = brandUserName();
+  const nameEl = document.getElementById('brandUserName');
+  const greetEl = document.getElementById('brandGreet');
+  const avatarEl = document.getElementById('brandAvatar');
+  if (nameEl) nameEl.textContent = name;
+  if (avatarEl) avatarEl.textContent = (name || '?').charAt(0).toUpperCase();
+  sub.textContent = t('brand.sub1');
+  let step = 0;
+  const swap = el => {
+    el.classList.remove('swap');
+    void el.offsetWidth; /* restart the animation */
+    el.classList.add('swap');
+  };
+  /* Signed out: the tagline is all there is to show, so leave it in place. */
+  if (!name) {
+    userFace.hidden = true;
+    appFace.hidden = false;
+    brandSubTimer = null;
+    return;
+  }
+  const show = () => {
+    if (step % 2 === 1) {
+      if (greetEl) greetEl.textContent = t(brandGreetingKey());
+      appFace.hidden = true;
+      userFace.hidden = false;
+      swap(userFace);
+    } else {
+      userFace.hidden = true;
+      appFace.hidden = false;
+      swap(appFace);
+    }
+    step += 1;
+  };
+  show();
+  brandSubTimer = setInterval(show, 5000);
+}
 function applyLang() {
   langs = I18N[state.settings.lang] || I18N.en;
   document.documentElement.lang = state.settings.lang;
   document.body.style.fontFamily = state.settings.lang === 'bn' ? '"Kalpurush", "SolaimanLipi", "Inter", sans-serif' : '';
   document.title = t('app.name');
   $$('[data-i18n]').forEach(el => { el.innerHTML = t(el.dataset.i18n); });
+  startBrandSub();
   renderHome();
 }
 function applyTheme() {

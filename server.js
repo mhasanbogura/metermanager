@@ -431,7 +431,9 @@ const server = http.createServer((req, res) => {
   });
 });
 
-server.listen(PORT, '0.0.0.0', () => {
-  console.log(`Meter Manager running on http://0.0.0.0:${PORT}`);
+const HOST = process.env.HOST || '127.0.0.1';
+
+server.listen(PORT, HOST, () => {
+  console.log(`Meter Manager running on http://${HOST}:${PORT}`);
   console.log(`  NESCO proxy:  /nesco?v=...`);
 });

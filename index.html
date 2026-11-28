@@ -138,10 +138,19 @@
   <header class="topbar">
     <div class="topbar-inner">
       <div class="brand" id="btnBrand" style="cursor:pointer" title="Home">
-        <img src="icons/icon-electricity.svg" alt="" class="brand-logo">
-        <div class="brand-text">
-          <strong data-i18n="app.name">Meter Manager</strong>
-          <div class="brand-sub">Build by Mahmudul</div>
+        <div class="brand-face brand-app" id="brandApp">
+          <img src="icons/icon-electricity.svg" alt="" class="brand-logo">
+          <div class="brand-text">
+            <strong data-i18n="app.name">Meter Manager</strong>
+            <div class="brand-sub" id="brandSub"></div>
+          </div>
+        </div>
+        <div class="brand-face brand-user" id="brandUser" hidden>
+          <div class="brand-avatar" id="brandAvatar"></div>
+          <div class="brand-text">
+            <strong class="brand-greet" id="brandGreet"></strong>
+            <div class="brand-sub" id="brandUserName"></div>
+          </div>
         </div>
       </div>
       <button id="btnRefreshAll" class="icon-btn" aria-label="Refresh" title="Refresh">

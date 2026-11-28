@@ -9,6 +9,9 @@
   --accent: #f5a623;
   --danger: #d32f2f;
   --success: #1e8e3e;
+  /* balance value colors: green = healthy, red = low */
+  --bal-ok: #1e8e3e;
+  --bal-low: #d32f2f;
   --border: #dfe4ec;
   --card-border: #c7d0de;
   --shadow: 0 1px 3px rgba(20, 24, 31, .08), 0 4px 14px rgba(20, 24, 31, .06);
@@ -19,6 +22,11 @@
   --series-1: #2a78d6;
   --n-400: #98a1ac;
   --chart-grid: #e6e9ef;
+}
+[data-theme="dark"],
+[data-theme="oled"] {
+  --bal-ok: #3ddc84;
+  --bal-low: #ff6b6b;
 }
 [data-theme="dark"] {
   --bg: #0f1218;
@@ -210,8 +218,8 @@ input[type="text"].wide { width: 100%; min-width: 0; margin-top: 8px; }
 .meter-card .mc-actions { display: flex; gap: 2px; }
 .meter-card .mc-number { font-size: 13.5px; font-weight: 600; letter-spacing: .4px; }
 .meter-card .mc-balance { font-size: 26px; font-weight: 800; letter-spacing: .5px; display: flex; align-items: baseline; justify-content: space-between; }
-.meter-card .mc-balance.low { color: var(--danger); }
-.meter-card .mc-avg { font-size: 12px; color: var(--accent); font-weight: 600; }
+.meter-card .mc-balance.ok { color: var(--bal-ok); }
+.meter-card .mc-balance.low { color: var(--bal-low); }
 .meter-card .mc-sub { font-size: 12px; color: var(--text-2); display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; line-height: 1.5; }
 .meter-card .mc-sub span { max-width: 100%; }
 .meter-card .mc-badge { font-size: 10.5px; font-weight: 700; padding: 3px 8px; border-radius: 20px; }
@@ -233,8 +241,9 @@ input[type="text"].wide { width: 100%; min-width: 0; margin-top: 8px; }
 }
 .balance-hero .bh-label { font-size: 12.5px; color: var(--text-2); display: flex; justify-content: space-between; }
 .balance-hero .bh-amount { font-size: 42px; font-weight: 800; letter-spacing: .5px; line-height: 1.1; display: flex; align-items: baseline; justify-content: space-between; }
+.balance-hero .bh-amount.ok { color: var(--bal-ok); }
+.balance-hero .bh-amount.low { color: var(--bal-low); }
 .balance-hero .bh-meta { font-size: 12.5px; color: var(--text-2); display: flex; justify-content: space-between; flex-wrap: wrap; }
-.balance-hero .bh-meta .bh-avg { color: var(--accent); font-weight: 600; }
 .balance-hero .bh-meta .balance-updated { display: inline-flex; align-items: center; gap: 5px; background: color-mix(in srgb, var(--text) 8%, transparent); padding: 3px 10px; border-radius: 20px; font-size: 11.5px; margin-top: 6px; }
 .balance-hero .bh-meta .balance-updated svg { width: 13px; height: 13px; }
 .balance-hero .bh-error { color: var(--danger); }
@@ -363,6 +372,8 @@ table.list.hist tr.hist-month-total td:first-child { text-align: left; padding-l
 }
 [data-theme="dark"] .banner { color: var(--accent); }
 .section-title { font-size: 15px; font-weight: 700; margin: 0; }
+/* Stands in for the app header on views that hide it (Settings). */
+.page-title { font-size: 20px; font-weight: 700; line-height: 1.25; margin: 0 0 2px; }
 .home-desc { font-size: 12.5px; color: var(--text-2); line-height: 1.5; margin: -6px 2px 2px; }
 .settings-section { margin-bottom: 16px; }
 .settings-section:last-child { margin-bottom: 0; }
@@ -410,7 +421,25 @@ table.list.hist tr.hist-month-total td:first-child { text-align: left; padding-l
 }
 .lang-toggle[data-lang="bn"] .lt-text { right: 6px; }
 .lang-toggle[data-lang="en"] .lt-text { left: 6px; }
-.brand-sub { font-size: 10px; color: var(--text-2); margin-top: -2px; }
+.brand-sub { font-size: 11px; font-weight: 500; color: var(--text-2); margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.brand-sub.swap { animation: brandSwap .45s ease; }
+@keyframes brandSwap { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .brand-face.swap, .brand-sub.swap { animation: none; } }
+
+/* Header alternates between the app identity and the signed-in user, like the
+   Mess Manager header: icon + app name + tagline, then avatar + greeting + name. */
+.brand-face { display: flex; align-items: center; gap: 10px; flex: 1; min-width: 0; }
+.brand-face[hidden] { display: none; }
+.brand-face.swap { animation: brandSwap .45s ease; }
+.brand-user .brand-sub { font-weight: 500; color: var(--text-2); }
+/* Same look as the avatar in Settings (.sett-avatar): primary background,
+   white uppercase initial — only smaller to fit the header row. */
+.brand-avatar {
+  width: 34px; height: 34px; border-radius: 50%; flex-shrink: 0;
+  display: flex; align-items: center; justify-content: center;
+  background: var(--primary); color: #fff; font-size: 15px; font-weight: 700;
+  line-height: 1; text-transform: uppercase;
+}
 .card {
   background: var(--surface); border: 1.5px solid var(--card-border); border-radius: 16px;
   padding: 16px; margin-bottom: 14px;
