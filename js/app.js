@@ -1236,9 +1236,19 @@ function scrollToTop() {
     if (v) v.scrollTop = 0;
   } catch (e) { /* ignore */ }
 }
+/* Hides the app header and marks the shell so the CSS can tighten the top
+   spacing of pages that bring their own title bar. */
+function setHeaderHidden(hidden) {
+  const tb = document.querySelector('.topbar');
+  if (tb) tb.style.display = hidden ? 'none' : '';
+  const app = document.getElementById('app');
+  if (app) app.classList.toggle('no-topbar', !!hidden);
+}
 function openMeter(id) {
   currentMeterId = id;
   currentView = 'meter';
+  /* The detail page has its own title bar — drop the app header. */
+  setHeaderHidden(true);
   homeScrollY = window.scrollY || document.documentElement.scrollTop || 0;
   history.pushState({ view: 'meter', id }, '', '');
   scrollToTop();
@@ -1252,8 +1262,8 @@ var isSharedView = false;
 /* Direct-link preview pages are chrome-free: no topbar, forced light theme, threshold 0. */
 function applyViewChrome() {
   const shared = isSharedView && currentView === 'meter';
-  const tb = document.querySelector('.topbar');
-  if (tb) tb.style.display = shared ? 'none' : '';
+  /* Detail and Settings pages carry their own title bar. */
+  setHeaderHidden(shared || currentView === 'meter' || currentView === 'settings');
   if (shared) {
     document.documentElement.dataset.theme = 'light';
     try { document.querySelector('meta[name="theme-color"]').content = '#f2f4f8'; } catch (e) {}
@@ -2299,10 +2309,10 @@ window.addEventListener('resize', () => {
 function showView(name) {
   const prev = currentView;
   currentView = name;
-  /* Settings has its own title bar and back arrow — the app header would just
-     repeat it and eat vertical space, so it is hidden on that view only. */
-  const topbar = document.querySelector('.topbar');
-  if (topbar) topbar.style.display = name === 'settings' ? 'none' : '';
+  /* Settings and the meter detail page both have their own title bar — the app
+     header would just repeat it and eat vertical space, so it stays hidden on
+     those views. */
+  setHeaderHidden(name === 'settings' || name === 'meter');
   if (name === 'home' && typeof currentUser !== 'undefined' && !currentUser) {
     currentMeterId = null;
     showApp(); showAuthScreen('auth-screen');
@@ -2392,8 +2402,10 @@ function renderSettings() {
   } catch (e) {}
 
   $('#settingsContent').innerHTML = `
-    <h2 class="page-title">${esc(t('settings.title'))}</h2>
-    <p class="muted" style="margin-bottom:8px">${esc(t('settings.subtitle'))}</p>
+    <div class="sett-head">
+      <h2 class="page-title">${esc(t('settings.title'))}</h2>
+      <p class="muted">${esc(t('settings.subtitle'))}</p>
+    </div>
 
     ${profileHtml}
 
@@ -2518,7 +2530,7 @@ function renderSettings() {
     </div>
 
     <div style="text-align:center;margin-top:40px;padding:16px 0;border-top:1px solid var(--border)">
-      <span style="font-size:11px;color:var(--text-2);font-family:serif;letter-spacing:0.5px">Version ${'1.3.85'} (build ${'998'})</span>
+      <span style="font-size:11px;color:var(--text-2);font-family:serif;letter-spacing:0.5px">Version ${'1.3.86'} (build ${'1001'})</span>
     </div>`;
 
   $('#settDeviceTheme').onchange = (e) => {
