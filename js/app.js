@@ -300,18 +300,6 @@ function normalizeUsageDefaults() {
   if (state.settings.usageTab !== 'daily' && state.settings.usageTab !== 'monthly') state.settings.usageTab = 'daily';
   state.settings.usageV2 = 1;
 }
-/* ================= no-login build =================
-   The "no login" APK (package app.mahmuduls.metermanager) opens this same page
-   with ?nologin=1 so it starts straight on the meter list: no account screen,
-   no cloud sync — everything is kept in this device's storage. */
-var GUEST_MODE = false;
-try {
-  if (/(^|[?&])nologin=1(&|$)/.test(location.search || '')) GUEST_MODE = true;
-  if (window.NescoBridge && typeof window.NescoBridge.isNoLoginBuild === 'function') {
-    try { if (window.NescoBridge.isNoLoginBuild()) GUEST_MODE = true; } catch (e) {}
-  }
-} catch (e) { GUEST_MODE = false; }
-
 function loadState() {
   try { state.meters = JSON.parse(localStorage.getItem(LS_METERS)) || []; } catch { state.meters = []; }
   try {
@@ -2325,7 +2313,7 @@ function showView(name) {
      header would just repeat it and eat vertical space, so it stays hidden on
      those views. */
   setHeaderHidden(name === 'settings' || name === 'meter');
-  if (name === 'home' && !GUEST_MODE && typeof currentUser !== 'undefined' && !currentUser) {
+  if (name === 'home' && typeof currentUser !== 'undefined' && !currentUser) {
     currentMeterId = null;
     showApp(); showAuthScreen('auth-screen');
     return;
@@ -2367,7 +2355,7 @@ function initUi() {
     } else if (s.view === 'settings') {
       showView('settings');
     } else {
-      if (!GUEST_MODE && typeof currentUser !== 'undefined' && !currentUser) { currentMeterId = null; showApp(); showAuthScreen('auth-screen'); }
+      if (typeof currentUser !== 'undefined' && !currentUser) { currentMeterId = null; showApp(); showAuthScreen('auth-screen'); }
       else showView('home');
     }
   });
@@ -2401,14 +2389,7 @@ function renderSettings() {
         <div class="sett-profile-name">${esc(currentUser.displayName || 'User')}</div>
         <div class="sett-profile-email">${esc(currentUser.email || '')}</div>
       </div>
-    </div>` : (GUEST_MODE ? `
-    <div class="sett-profile">
-      <div class="sett-avatar">M</div>
-      <div class="sett-profile-info">
-        <div class="sett-profile-name">Meter Manager</div>
-        <div class="sett-profile-email">No account — data stays on this device</div>
-      </div>
-    </div>` : '');
+    </div>` : '';
 
   /* DESCO portal sessions are stored natively (SharedPreferences) and
      backed up to Firebase (users/{uid}/desco) — only the account list
@@ -2463,13 +2444,14 @@ function renderSettings() {
           </div>
         </div>
 
+        ${hasNativeDriveScan() ? `
         <div class="row" style="justify-content:space-between;gap:12px">
           <div style="display:flex;align-items:center;gap:12px;flex:1">
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="opacity:.6"><path d="M21 12a9 9 0 1 1-3.2-6.9"/><path d="M21 3v6h-6"/></svg>
             <div>${esc(t('settings.auto_update'))}</div>
           </div>
           <label class="toggle"><input type="checkbox" id="settAutoUpdate" ${state.settings.autoUpdate === false ? '' : 'checked'}><span class="toggle-slider"></span></label>
-        </div>
+        </div>` : ''}
 
         <div class="row" style="justify-content:space-between;gap:12px;border-bottom:0">
           <div style="display:flex;align-items:center;gap:12px;flex:1">
@@ -2485,7 +2467,7 @@ function renderSettings() {
       </div>
     </div>
 
-    ${(currentUser || GUEST_MODE) ? `
+    ${currentUser ? `
     <div class="sett-section">
       <div class="sett-section-title">ACCOUNT</div>
       <div class="sett-section-card">
@@ -2557,22 +2539,16 @@ function renderSettings() {
     </div>
 
     <div style="text-align:center;margin-top:40px;padding:16px 0;border-top:1px solid var(--border)">
-      <span style="font-size:11px;color:var(--text-2);font-family:serif;letter-spacing:0.5px">Version ${'1.3.89'} (build ${'1010'})</span>
+      <span style="font-size:11px;color:var(--text-2);font-family:serif;letter-spacing:0.5px">Version ${'1.3.90'} (build ${'1013'})</span>
     </div>`;
 
-  /* The no-login build has no account, so the account-only rows go away —
-     DESCO Login, Import/Export and Delete All stay. */
-  if (GUEST_MODE && !currentUser) {
-    document.querySelectorAll('#settingsContent .sett-item').forEach(el => {
-      const h = el.getAttribute('onclick') || '';
-      if (/SignOut|ResetPassword|DeleteAccount/.test(h)) el.remove();
-    });
+  const autoUpdateToggle = $('#settAutoUpdate');
+  if (autoUpdateToggle) {
+    autoUpdateToggle.onchange = (e) => {
+      state.settings.autoUpdate = e.target.checked;
+      saveSettings();
+    };
   }
-
-  $('#settAutoUpdate').onchange = (e) => {
-    state.settings.autoUpdate = e.target.checked;
-    saveSettings();
-  };
 
   $('#settDeviceTheme').onchange = (e) => {
     if (e.target.checked) {
@@ -3159,21 +3135,6 @@ function showApp() {
   const appEl = document.getElementById('app');
   if (appEl) appEl.style.display = '';
 }
-/* No-login build: start straight on the meter list, without an account. */
-function startGuestSession() {
-  currentUser = null;
-  showApp();
-  applyLang();
-  showView('home');
-  renderHome();
-  hideSplash();
-  state.meters.forEach(m => { m.loading = true; m.err = null; });
-  renderHome();
-  openSharedMeter();
-  refreshAllMeters().then(() => renderHome());
-  scheduleAlerts();
-  scheduleAutoRefresh();
-}
 function hideSplash(immediate) {
   const elapsed = (typeof performance !== 'undefined') ? performance.now() : 1000;
   /* 350ms floor: long enough to avoid a one-frame flash of the login screen on a
@@ -3462,9 +3423,6 @@ async function boot() {
   initUi();
   initAuth();
   registerSw();
-  if (GUEST_MODE) {
-    startGuestSession();
-  } else {
   let authResolved = false;
   let loginTimer = null;
   auth.onAuthStateChanged(async (user) => {
@@ -3510,7 +3468,6 @@ async function boot() {
       }, 1000);
     }
   });
-  }
   if (window.NescoBridge && typeof window.NescoBridge.getPendingGoogleToken === 'function') {
     const pendingToken = window.NescoBridge.getPendingGoogleToken();
     if (pendingToken && typeof window.onGoogleSignInResult === 'function') {
