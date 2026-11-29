@@ -223,10 +223,53 @@ task uploadToGitHub {
             }
             assets << tmpApk.absolutePath
         }
+        /* Release notes: what this build changed since the previous release.
+           Commit subjects come first; the automatic version-bump commit is
+           filtered out, so the files this build touched are listed too. */
+        def tagList = new ByteArrayOutputStream()
+        exec {
+            commandLine 'git', 'tag', '--sort=-creatordate'
+            workingDir = file('..')
+            standardOutput = tagList
+            ignoreExitValue true
+        }
+        def prevTag = tagList.toString().readLines()*.trim().findAll { it && it != tagName }.find()
+        def diffRange = prevTag ? "${prevTag}..HEAD" : 'HEAD'
+
+        def logOut = new ByteArrayOutputStream()
+        exec {
+            commandLine 'git', 'log', '--no-merges', '--pretty=format:%s', diffRange
+            workingDir = file('..')
+            standardOutput = logOut
+            ignoreExitValue true
+        }
+        def commits = logOut.toString().readLines()*.trim()
+            .findAll { it && !(it ==~ /Meter Manager v.*/) }
+
+        def statOut = new ByteArrayOutputStream()
+        exec {
+            commandLine 'git', 'diff', '--numstat', diffRange
+            workingDir = file('..')
+            standardOutput = statOut
+            ignoreExitValue true
+        }
+        def files = statOut.toString().readLines()
+            .collect { it.split(/\t/) }
+            .findAll { it.size() >= 3 }
+            .collect { "- ${it[2]} (+${it[0]} / -${it[1]})" }
+
+        def notes = "## What's changed\n\n" +
+            (commits ? commits.collect { "- ${it}" }.join('\n') : '') +
+            (commits && files ? '\n\n' : '') +
+            (files ? '**Files**\n' + files.join('\n') : '') +
+            ((commits || files) ? '' : '- Maintenance build') +
+            "\n\nVersion ${newVn} · build ${newVc}"
+        println "GitHub: release notes\n${notes}"
+
         exec {
             commandLine([ghBin, 'release', 'create', tagName] + assets +
                 ['--title', "Meter Manager v${newVn} (build ${newVc})",
-                 '--notes', "Meter Manager v${newVn} build ${newVc}",
+                 '--notes', notes,
                  '--latest'])
             workingDir = file('..')
         }
