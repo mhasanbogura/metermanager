@@ -85,6 +85,13 @@ public class MainActivity extends Activity {
     private static final String DRIVE_ROOT_FOLDER_ID = "1PBrhSIvDk0QrgNS6XeTeA1RDLFPeTqKV";
     private static final String DRIVE_ANDROID_SUBFOLDER = "Android";
 
+    /* Same web app in both flavours. The no-login build (package
+       app.mahmuduls.metermanager) tells it to skip accounts with ?nologin=1, so it
+       opens straight on the meter list. */
+    private static String webUrl() {
+        return BuildConfig.NO_LOGIN ? WEB_URL + "?nologin=1" : WEB_URL;
+    }
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -271,7 +278,7 @@ public class MainActivity extends Activity {
             }
         });
 
-        webView.loadUrl(WEB_URL);
+        webView.loadUrl(webUrl());
     }
 
     private void injectOverrides() {
@@ -355,7 +362,7 @@ public class MainActivity extends Activity {
             addingDescoAccount = false;
             pendingDescoUser = null;
             pendingDescoPass = null;
-            webView.loadUrl(WEB_URL);
+            webView.loadUrl(webUrl());
             return;
         }
         webView.evaluateJavascript(
@@ -1138,7 +1145,7 @@ public class MainActivity extends Activity {
                 addingDescoAccount = false;
                 pendingDescoUser = null; // abandoned before verification
                 pendingDescoPass = null;
-                webView.loadUrl(WEB_URL);
+                webView.loadUrl(webUrl());
             });
         }
 
@@ -1726,7 +1733,7 @@ public class MainActivity extends Activity {
         } catch (Exception e) {
             Log.w(TAG, "save desco account failed", e);
         }
-        webView.loadUrl(WEB_URL);
+        webView.loadUrl(webUrl());
     }
 
     /** GET for the DESCO API: no Origin header (CORS is browser-only) and the
@@ -2206,7 +2213,7 @@ public class MainActivity extends Activity {
         setIntent(intent);
         if (intent != null && intent.getData() != null) {
             Uri uri = intent.getData();
-            webView.loadUrl(WEB_URL);
+            webView.loadUrl(webUrl());
         }
     }
 
@@ -2317,7 +2324,10 @@ public class MainActivity extends Activity {
                     String name = f.optString("name", "");
                     String lower = name.toLowerCase();
                     if (!lower.endsWith(".apk")) continue;
-                    if (!lower.contains(pkg) && !lower.startsWith("meter manager")) continue;
+                    /* Only this build's own APK: the folder holds both flavours
+                       (com.mahmuduls… and app.mahmuduls…), and offering the other
+                       package would fail to install. */
+                    if (!lower.contains(pkg.toLowerCase())) continue;
 
                     java.util.regex.Matcher vm =
                         java.util.regex.Pattern.compile("_v([0-9][0-9.]*)", java.util.regex.Pattern.CASE_INSENSITIVE).matcher(name);

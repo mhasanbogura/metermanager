@@ -69,6 +69,28 @@ android {
         versionName newVn
     }
 
+    buildFeatures {
+        buildConfig true
+    }
+
+    /* Two apps from one build, same version and build number:
+         standard - the usual app (com.mahmuduls.metermanager), Google/email login.
+         nologin  - same app under app.mahmuduls.metermanager; no account at all,
+                    it opens straight on the meter list (MainActivity passes
+                    ?nologin=1 to the web app via BuildConfig.NO_LOGIN). */
+    flavorDimensions 'auth'
+    productFlavors {
+        standard {
+            dimension 'auth'
+            buildConfigField 'boolean', 'NO_LOGIN', 'false'
+        }
+        nologin {
+            dimension 'auth'
+            applicationId 'app.mahmuduls.metermanager'
+            buildConfigField 'boolean', 'NO_LOGIN', 'true'
+        }
+    }
+
     signingConfigs {
         pinned {
             if (!pinnedKeystore.exists()) {
@@ -143,16 +165,26 @@ tasks.configureEach { task ->
     }
 }
 
+/* Both flavours are published together: the standard APK and the no-login APK. */
+def apkStdName = "Meter Manager_com.mahmuduls.metermanager_v${newVn}_build_${newVc}.apk"
+def apkNoLoginName = "Meter Manager_app.mahmuduls.metermanager_v${newVn}_build_${newVc}.apk"
+
 def deployTo = { File dist ->
     if (!dist.exists()) dist.mkdirs()
-    def pattern = ~/Meter Manager_com\.mahmuduls\.metermanager_v.*\.apk/
-    dist.listFiles().findAll { it.isFile() && pattern.matcher(it.name).matches() }.each { it.delete() }
+    def patterns = [~/Meter Manager_com\.mahmuduls\.metermanager_v.*\.apk/,
+                    ~/Meter Manager_app\.mahmuduls\.metermanager_v.*\.apk/]
+    dist.listFiles().findAll { it.isFile() && patterns.any { p -> p.matcher(it.name).matches() } }.each { it.delete() }
     copy {
-        from layout.buildDirectory.file('outputs/apk/debug/app-debug.apk')
+        from layout.buildDirectory.file('outputs/apk/standard/debug/app-standard-debug.apk')
         into dist
-        rename { "Meter Manager_com.mahmuduls.metermanager_v${newVn}_build_${newVc}.apk" }
+        rename { apkStdName }
     }
-    println "Deployed Meter Manager_com.mahmuduls.metermanager_v${newVn}_build_${newVc}.apk to ${dist}"
+    copy {
+        from layout.buildDirectory.file('outputs/apk/nologin/debug/app-nologin-debug.apk')
+        into dist
+        rename { apkNoLoginName }
+    }
+    println "Deployed ${apkStdName} and ${apkNoLoginName} to ${dist}"
 }
 
 task deployApk(dependsOn: 'assembleDebug') {
@@ -204,39 +236,44 @@ task uploadToGitHub {
         }
         println "GitHub: tagged ${tagName}"
 
-        def apkFile = "Meter Manager_com.mahmuduls.metermanager_v${newVn}_build_${newVc}.apk"
-        def apkPath = new File(storeDist, apkFile)
+        def apkPath = new File(storeDist, apkStdName)
+        def noLoginPath = new File(storeDist, apkNoLoginName)
         def tmpApk = new File(layout.buildDirectory.get().asFile, 'MeterManager.apk')
+        def tmpNoLogin = new File(layout.buildDirectory.get().asFile, 'MeterManager_NoLogin.apk')
         exec {
             commandLine ghBin, 'release', 'delete', tagName, '--yes'
             workingDir = file('..')
             ignoreExitValue true
         }
+        /* Release assets: MeterManager.apk (standard) and MeterManager_NoLogin.apk. */
+        def assets = []
         if (apkPath.exists()) {
             copy {
                 from apkPath
                 into tmpApk.parentFile
                 rename { tmpApk.name }
             }
-            exec {
-                commandLine ghBin, 'release', 'create', tagName, tmpApk.absolutePath,
-                    '--title', "Meter Manager v${newVn} (build ${newVc})",
-                    '--notes', "Meter Manager v${newVn} build ${newVc}",
-                    '--latest'
-                workingDir = file('..')
-            }
-            tmpApk.delete()
-            println "GitHub: released ${tagName} with MeterManager.apk (from ${apkFile})"
-        } else {
-            exec {
-                commandLine ghBin, 'release', 'create', tagName,
-                    '--title', "Meter Manager v${newVn} (build ${newVc})",
-                    '--notes', "Meter Manager v${newVn} build ${newVc}",
-                    '--latest'
-                workingDir = file('..')
-            }
-            println "GitHub: released ${tagName} (no APK attached)"
+            assets << tmpApk.absolutePath
         }
+        if (noLoginPath.exists()) {
+            copy {
+                from noLoginPath
+                into tmpNoLogin.parentFile
+                rename { tmpNoLogin.name }
+            }
+            assets << tmpNoLogin.absolutePath
+        }
+        exec {
+            commandLine([ghBin, 'release', 'create', tagName] + assets +
+                ['--title', "Meter Manager v${newVn} (build ${newVc})",
+                 '--notes', "Meter Manager v${newVn} build ${newVc}",
+                 '--latest'])
+            workingDir = file('..')
+        }
+        tmpApk.delete()
+        tmpNoLogin.delete()
+        println "GitHub: released ${tagName} with " +
+            (assets.isEmpty() ? 'no APK attached' : assets.collect { new File(it).name }.join(', '))
     }
 }
 
