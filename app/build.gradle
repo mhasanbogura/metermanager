@@ -253,10 +253,14 @@ task uploadToGitHub {
             standardOutput = statOut
             ignoreExitValue true
         }
+                /* Version bookkeeping is noise in the notes: the build number file and
+           the one-line version bump in js/app.js. */
         def files = statOut.toString().readLines()
             .collect { it.split(/\t/) }
             .findAll { it.size() >= 3 }
-            .collect { "- ${it[2]} (+${it[0]} / -${it[1]})" }
+            .findAll { !(it[2] == 'app/version.properties') }
+            .findAll { !(it[2] == 'js/app.js' && it[0] == '1' && it[1] == '1') }
+            .collect { "- ${it[2]} (+${it[0]} / -${it[1]})" }
 
         def notes = "## What's changed\n\n" +
             (commits ? commits.collect { "- ${it}" }.join('\n') : '') +
