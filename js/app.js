@@ -58,7 +58,7 @@ const I18N = {
     'settings.title': 'Settings', 'settings.subtitle': 'Manage your account, profile, and app preferences.',
     'settings.general': 'General Settings', 'settings.device_theme': 'Device Theme', 'settings.device_theme_hint': 'Automatically switch theme based on system',
     'settings.oled_theme': 'OLED Theme', 'settings.oled_theme_hint': 'Use OLED black backdrop for eye comfort',
-    'settings.language': 'Language', 'settings.low_threshold': 'Low balance threshold', 'settings.low_threshold_hint': 'Default threshold (BDT)',
+    'settings.language': 'Language', 'settings.auto_update': 'Auto Update', 'settings.low_threshold': 'Low balance threshold', 'settings.low_threshold_hint': 'Default threshold (BDT)',
     'settings.share': 'Share App', 'settings.get_app': 'Get Android App', 'settings.android_app_url': 'https://u2l.ai/MeterManager', 'settings.link_copied': 'Link copied!', 'settings.import_export': 'Import/Export Meter Data', 'settings.delete_all': 'Delete All Meters',
     'settings.about': 'About App', 'settings.contact': 'Contact Developer',
     'settings.no_desc': 'No description available.', 'settings.no_contact': 'No contact information available.',
@@ -189,7 +189,7 @@ const I18N = {
     'settings.title': 'সেটিংস', 'settings.subtitle': 'প্রয়োজন অনুযায়ী সেটিংস ও থিম পরিবর্তন করুন।',
     'settings.general': 'সাধারণ সেটিংস', 'settings.device_theme': 'ডিভাইস থিম', 'settings.device_theme_hint': 'সিস্টেমের উপর ভিত্তি করে স্বয়ংক্রিয়ভাবে থিম পরিবর্তন করুন',
     'settings.oled_theme': 'OLED থিম', 'settings.oled_theme_hint': 'চোখের আরামের জন্য OLED কালো ব্যাকড্রপ ব্যবহার করুন।',
-    'settings.language': 'ভাষা', 'settings.low_threshold': 'কম ব্যালেন্স সীমা', 'settings.low_threshold_hint': 'ডিফল্ট সীমা (টাকায়)',
+    'settings.language': 'ভাষা', 'settings.auto_update': 'স্বয়ংক্রিয় আপডেট', 'settings.low_threshold': 'কম ব্যালেন্স সীমা', 'settings.low_threshold_hint': 'ডিফল্ট সীমা (টাকায়)',
     'settings.share': 'শেয়ার অ্যাপ', 'settings.get_app': 'অ্যান্ড্রয়েড অ্যাপ নিন', 'settings.android_app_url': 'https://u2l.ai/MeterManager', 'settings.link_copied': 'লিংক কপি হয়েছে!', 'settings.import_export': 'মিটার ডেটা ইমপোর্ট/এক্সপোর্ট', 'settings.delete_all': 'সমস্ত মিটার মুছে ফেলুন',
     'settings.about': 'অ্যাপ সম্পর্কে', 'settings.contact': 'ডেভেলপারের সাথে যোগাযোগ করুন',
     'settings.update': 'আপডেট দেখুন', 'settings.update.title': 'অ্যাপ আপডেট', 'settings.update.new': 'নতুন সংস্করণ পাওয়া গেছে ({v})',
@@ -318,7 +318,7 @@ function loadState() {
     state.settings = JSON.parse(localStorage.getItem(LS_SETTINGS)) || {};
   } catch { state.settings = {}; }
   state.settings = Object.assign({
-    lang: 'en', theme: 'system', alerts: false, alertThreshold: 200,
+    lang: 'en', theme: 'system', alerts: false, alertThreshold: 200, autoUpdate: true,
     alertFreq: 60, autoRefresh: true, autoFreq: 600,
     usageTab: 'daily', usageMetric: 'taka'
   }, state.settings);
@@ -2463,6 +2463,14 @@ function renderSettings() {
           </div>
         </div>
 
+        <div class="row" style="justify-content:space-between;gap:12px">
+          <div style="display:flex;align-items:center;gap:12px;flex:1">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="opacity:.6"><path d="M21 12a9 9 0 1 1-3.2-6.9"/><path d="M21 3v6h-6"/></svg>
+            <div>${esc(t('settings.auto_update'))}</div>
+          </div>
+          <label class="toggle"><input type="checkbox" id="settAutoUpdate" ${state.settings.autoUpdate === false ? '' : 'checked'}><span class="toggle-slider"></span></label>
+        </div>
+
         <div class="row" style="justify-content:space-between;gap:12px;border-bottom:0">
           <div style="display:flex;align-items:center;gap:12px;flex:1">
             <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" style="opacity:.6"><path d="M1 21h22L12 2 1 21zm12-3h-2v-2h2v2zm0-4h-2v-4h2v4z"/></svg>
@@ -2549,7 +2557,7 @@ function renderSettings() {
     </div>
 
     <div style="text-align:center;margin-top:40px;padding:16px 0;border-top:1px solid var(--border)">
-      <span style="font-size:11px;color:var(--text-2);font-family:serif;letter-spacing:0.5px">Version ${'1.3.88'} (build ${'1007'})</span>
+      <span style="font-size:11px;color:var(--text-2);font-family:serif;letter-spacing:0.5px">Version ${'1.3.89'} (build ${'1010'})</span>
     </div>`;
 
   /* The no-login build has no account, so the account-only rows go away —
@@ -2560,6 +2568,11 @@ function renderSettings() {
       if (/SignOut|ResetPassword|DeleteAccount/.test(h)) el.remove();
     });
   }
+
+  $('#settAutoUpdate').onchange = (e) => {
+    state.settings.autoUpdate = e.target.checked;
+    saveSettings();
+  };
 
   $('#settDeviceTheme').onchange = (e) => {
     if (e.target.checked) {
@@ -2962,9 +2975,9 @@ function setUpdateButtonLabel(info) {
 
 async function checkAppUpdate() {
   loadState();
-  /* The no-login build never nags about updates on its own: the check only runs
-     when Update App is tapped in Settings (window.onForcedUpdateClick). */
-  if (GUEST_MODE) { state.updatingForUpdate = false; return; }
+  /* Settings → Auto Update off: never nag on its own. Update App in Settings
+     still checks on demand (window.onForcedUpdateClick). */
+  if (state.settings.autoUpdate === false) { state.updatingForUpdate = false; return; }
   if (!hasNativeDriveScan()) {
     // No native scanning available (web/browser): clear flag immediately
     state.updatingForUpdate = false;
