@@ -1,6 +1,6 @@
 ## New
 
-- Release pages now carry the full change list for every build — version header and package name, then `## New`, `## Changes` and `## Fixes` sections — the same layout as the Mess Manager releases.
+- Release pages now carry only the full change list for every build — the `## New`, `## Changes` and `## Fixes` sections — with no version/package header prepended, matching the Mess Manager releases.
 
 ## Changes
 
