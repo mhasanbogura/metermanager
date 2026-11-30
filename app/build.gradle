@@ -227,11 +227,11 @@ task uploadToGitHub {
            header and package, then RELEASE_NOTES.md from the repo root embedded
            verbatim (## New / ## Changes / ## Fixes). Write the entries for a
            build in that file before running it. */
-        def pkgName = android.defaultConfig.applicationId
+        /* Embed RELEASE_NOTES.md verbatim, so every release carries the full
+           ## New / ## Changes / ## Fixes list with nothing else prepended. */
         def notesFile = new File(rootProject.projectDir, 'RELEASE_NOTES.md')
         def notesBody = notesFile.exists() ? notesFile.getText('UTF-8').trim() : ''
-        def notes = "Meter Manager v${newVn} build ${newVc}\nPackage: ${pkgName}" +
-            (notesBody ? "\n\n" + notesBody : '')
+        def notes = notesBody ? notesBody : 'Maintenance build'
         println "GitHub: release notes\n${notes}"
 
         exec {
