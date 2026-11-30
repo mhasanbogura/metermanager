@@ -223,112 +223,15 @@ task uploadToGitHub {
             }
             assets << tmpApk.absolutePath
         }
-        /* Release notes, same shape as the Morphe manager releases:
-
-             ## [1.3.93](compare link) (2026-11-29)
-
-             ### Features
-             * Subject ([abc1234](commit link))
-
-             ### Bug Fixes
-             * …
-
-           Entries are the commits since the previous tag, grouped by their
-           conventional-commit prefix (feat:, fix:, perf: …). The automatic
-           version-bump commit is skipped. A build that carries no commits of
-           its own falls back to listing the files it touched. */
-        def repoUrl = 'https://github.com/mhasanbogura/metermanager'
-        def remoteOut = new ByteArrayOutputStream()
-        exec {
-            commandLine 'git', 'remote', 'get-url', 'origin'
-            workingDir = file('..')
-            standardOutput = remoteOut
-            ignoreExitValue true
-        }
-        def remoteUrl = remoteOut.toString().trim()
-        if (remoteUrl) {
-            repoUrl = remoteUrl
-                .replaceFirst(/^git@([^:]+):/, 'https://$1/')
-                .replaceFirst(/^ssh:\/\/git@/, 'https://')
-                .replaceFirst(/\.git$/, '')
-        }
-
-        def tagList = new ByteArrayOutputStream()
-        exec {
-            commandLine 'git', 'tag', '--sort=-creatordate'
-            workingDir = file('..')
-            standardOutput = tagList
-            ignoreExitValue true
-        }
-        def prevTag = tagList.toString().readLines()*.trim().findAll { it && it != tagName }.find()
-        def diffRange = prevTag ? "${prevTag}..HEAD" : 'HEAD'
-
-        def logOut = new ByteArrayOutputStream()
-        exec {
-            commandLine 'git', 'log', '--no-merges', '--pretty=format:%H%x09%s', diffRange
-            workingDir = file('..')
-            standardOutput = logOut
-            ignoreExitValue true
-        }
-
-        def sectionTitles = [feat: 'Features', fix: 'Bug Fixes', perf: 'Performance Improvements',
-                             refactor: 'Refactoring', style: 'Styling', docs: 'Documentation',
-                             build: 'Build', chore: 'Chores', test: 'Tests', revert: 'Reverts',
-                             other: 'Other Changes']
-        def sectionOrder = ['feat', 'fix', 'perf', 'refactor', 'style', 'docs', 'build', 'chore', 'test', 'revert', 'other']
-        def grouped = [:].withDefault { [] }
-        logOut.toString().readLines().each { raw ->
-            def parts = raw.split(/\t/, 2)
-            if (parts.length < 2) return
-            def sha = parts[0].trim()
-            def subject = parts[1].trim()
-            if (!sha || !subject) return
-            if (subject ==~ /Meter Manager v.*/) return
-            def matcher = (subject =~ /^(\w+)(?:\([^)]*\))?!?:\s*(.+)$/)
-            def type = 'other'
-            def text = subject
-            if (matcher.find()) {
-                def candidate = matcher.group(1).toLowerCase()
-                if (sectionTitles.containsKey(candidate)) type = candidate
-                text = matcher.group(2).trim()
-            }
-            def shortSha = sha.substring(0, Math.min(7, sha.length()))
-            grouped[type] << "* ${text} ([${shortSha}](${repoUrl}/commit/${sha}))"
-        }
-        def hasEntries = sectionOrder.any { grouped.containsKey(it) && grouped[it] }
-
-        def statOut = new ByteArrayOutputStream()
-        exec {
-            commandLine 'git', 'diff', '--numstat', diffRange
-            workingDir = file('..')
-            standardOutput = statOut
-            ignoreExitValue true
-        }
-        /* Version bookkeeping is noise: the build-number file and the one-line
-           version bump in js/app.js. */
-        def files = statOut.toString().readLines()
-            .collect { it.split(/\t/) }
-            .findAll { it.size() >= 3 }
-            .findAll { !(it[2] == 'app/version.properties') }
-            .findAll { !(it[2] == 'js/app.js' && it[0] == '1' && it[1] == '1') }
-            .collect { "* ${it[2]} (+${it[0]} / -${it[1]})" }
-
-        def today = new java.text.SimpleDateFormat('yyyy-MM-dd').format(new Date())
-        def compareUrl = prevTag ? "${repoUrl}/compare/${prevTag}...${tagName}" : "${repoUrl}/releases/tag/${tagName}"
-        def sb = new StringBuilder()
-        sb.append("## [${newVn}](${compareUrl}) (${today})\n")
-        if (hasEntries) {
-            sectionOrder.each { key ->
-                if (grouped.containsKey(key) && grouped[key]) {
-                    sb.append("\n### ${sectionTitles[key]}\n")
-                    sb.append(grouped[key].join('\n')).append('\n')
-                }
-            }
-        } else {
-            sb.append('\n### Changes\n')
-            sb.append(files ? files.join('\n') : '* Maintenance build').append('\n')
-        }
-        def notes = sb.toString()
+        /* Release notes, same shape as the Mess Manager releases: the version
+           header and package, then RELEASE_NOTES.md from the repo root embedded
+           verbatim (## New / ## Changes / ## Fixes). Write the entries for a
+           build in that file before running it. */
+        def pkgName = android.defaultConfig.applicationId
+        def notesFile = new File(rootProject.projectDir, 'RELEASE_NOTES.md')
+        def notesBody = notesFile.exists() ? notesFile.getText('UTF-8').trim() : ''
+        def notes = "Meter Manager v${newVn} build ${newVc}\nPackage: ${pkgName}" +
+            (notesBody ? "\n\n" + notesBody : '')
         println "GitHub: release notes\n${notes}"
 
         exec {
