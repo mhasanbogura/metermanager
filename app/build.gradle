@@ -137,10 +137,27 @@ task updateWebVersion {
     }
 }
 
+task updateReleaseNotes {
+    doLast {
+        def notesFile = new File(rootProject.projectDir, 'RELEASE_NOTES.md')
+        if (notesFile.exists()) {
+            def content = notesFile.text
+            // Normalize legacy section headers to the canonical names so every
+            // build publishes "New Features / Improvements / Bug Fixes".
+            content = content.replaceAll('(?m)^##\\s*New\\s*$', '## New Features')
+            content = content.replaceAll('(?m)^##\\s*Changes\\s*$', '## Improvements')
+            content = content.replaceAll('(?m)^##\\s*Fixes\\s*$', '## Bug Fixes')
+            notesFile.text = content
+            println 'Normalized release notes section headers'
+        }
+    }
+}
+
 tasks.configureEach { task ->
     if (task.name.startsWith('assemble')) {
         task.dependsOn updateVersionProperties
         task.dependsOn updateWebVersion
+        task.dependsOn updateReleaseNotes
     }
 }
 
