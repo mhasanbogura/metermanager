@@ -134,7 +134,6 @@ const I18N = {
     'settings.reset_password': 'Reset Password',
     'settings.cloud_sync': 'Cloud Sync', 'settings.cloud_synced': 'Meters synced to your account',
     'settings.cloud_offline': 'Offline – data saved locally',
-    'offline.warn': "You're offline. Balance updates when connected.",
   },
   bn: {
     'app.name': 'মিটার ম্যানেজার',
@@ -265,7 +264,6 @@ const I18N = {
     'settings.desco_added': 'DESCO অ্যাকাউন্ট যোগ হয়েছে: {n}',
     'settings.cloud_sync': 'ক্লাউড সিঙ্ক', 'settings.cloud_synced': 'মিটার আপনার অ্যাকাউন্টে সিঙ্ক হয়েছে',
     'settings.cloud_offline': 'অফলাইন – তথ্য স্থানীয়ভাবে সংরক্ষিত',
-    'offline.warn': 'আপনি অফলাইনে আছেন। সংযোগ ফিরলে ব্যালেন্স আপডেট হবে।',
   }
 };
 
@@ -2381,9 +2379,6 @@ function initUi() {
       currentMeterId = null; showView('home');
     }
   });
-  window.addEventListener('online', updateOfflineBanner);
-  window.addEventListener('offline', updateOfflineBanner);
-  updateOfflineBanner();
   syncSettingsUi();
 }
 function renderSettings() {
@@ -2547,7 +2542,7 @@ function renderSettings() {
     </div>
 
     <div style="text-align:center;margin-top:40px;padding:16px 0;border-top:1px solid var(--border)">
-      <span style="font-size:11px;color:var(--text-2);font-family:serif;letter-spacing:0.5px">Version ${'1.3.98'} (build ${'1037'})</span>
+      <span style="font-size:11px;color:var(--text-2);font-family:serif;letter-spacing:0.5px">Version ${'1.4.1'} (build ${'1046'})</span>
     </div>`;
 
   const autoUpdateToggle = $('#settAutoUpdate');
@@ -3062,13 +3057,6 @@ function startBrandSub() {
   show();
   brandSubTimer = setInterval(show, 5000);
 }
-function updateOfflineBanner() {
-  const el = $('#offlineBanner');
-  if (!el) return;
-  const offline = !navigator.onLine;
-  el.hidden = !offline;
-  el.textContent = offline ? t('offline.warn') : '';
-}
 function applyLang() {
   langs = I18N[state.settings.lang] || I18N.en;
   document.documentElement.lang = state.settings.lang;
@@ -3076,7 +3064,6 @@ function applyLang() {
   document.title = t('app.name');
   $$('[data-i18n]').forEach(el => { el.innerHTML = t(el.dataset.i18n); });
   startBrandSub();
-  updateOfflineBanner();
   renderHome();
 }
 function applyTheme() {

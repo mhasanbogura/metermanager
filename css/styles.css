@@ -392,8 +392,6 @@ table.list.hist tr.hist-month-total td:first-child { text-align: left; padding-l
   color: #8a5d00; border-radius: 12px; padding: 12px 14px; font-size: 13px; line-height: 1.5;
 }
 [data-theme="dark"] .banner { color: var(--accent); }
-/* Persistent "you're offline" notice under the header, on every view. */
-.offline-banner { margin: 10px 16px 0; }
 .section-title { font-size: 15px; font-weight: 700; margin: 0; }
 /* Stands in for the app header on views that hide it (Settings). */
 .page-title { font-size: 20px; font-weight: 700; line-height: 1.25; margin: 0 0 2px; }
