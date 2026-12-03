@@ -8,4 +8,40 @@
         android:layout_width="match_parent"
         android:layout_height="match_parent" />
 
+    <!-- Native \"you're offline\" bar, same placement and look as Mess Manager's
+         connectivity banner: pinned to the bottom over whatever screen the app
+         shows, including the splash and the auth screen. -->
+    <LinearLayout
+        android:id="@+id/offlineBanner"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_gravity="bottom"
+        android:orientation="horizontal"
+        android:gravity="center_vertical"
+        android:background="#333333"
+        android:paddingLeft="16dp"
+        android:paddingRight="16dp"
+        android:paddingTop="10dp"
+        android:paddingBottom="10dp"
+        android:elevation="8dp"
+        android:visibility="gone">
+
+        <ImageView
+            android:layout_width="18dp"
+            android:layout_height="18dp"
+            android:src="@drawable/ic_wifi_off"
+            android:contentDescription="@string/offline_warning" />
+
+        <TextView
+            android:id="@+id/offlineBannerText"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:layout_marginStart="8dp"
+            android:text="@string/offline_warning"
+            android:textColor="#FFFFFF"
+            android:textSize="13sp"
+            android:lineSpacingMultiplier="1.2" />
+    </LinearLayout>
+
 </FrameLayout>

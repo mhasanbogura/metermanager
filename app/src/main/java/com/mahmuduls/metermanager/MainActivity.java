@@ -2,6 +2,9 @@ package com.mahmuduls.metermanager;
 
 import android.app.Activity;
 import android.content.Intent;
+import android.net.ConnectivityManager;
+import android.net.Network;
+import android.net.NetworkCapabilities;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -75,6 +78,8 @@ public class MainActivity extends Activity {
     private long pendingDownloadId = -1;
     private String pendingApkPath;
     private BroadcastReceiver updateReceiver;
+    private View offlineBanner;
+    private ConnectivityManager.NetworkCallback networkCallback;
 
     /* ---------- Google Drive app-store scanning (same system as App Store) ----------
        The release APKs are published to a shared Google Drive folder. The folder is
@@ -102,6 +107,15 @@ public class MainActivity extends Activity {
         setContentView(R.layout.activity_main);
 
         webView = findViewById(R.id.webView);
+
+        /* Native offline bar (same bottom bar the Mess Manager app shows). It
+           lives outside the WebView, so it is visible on the splash and auth
+           screens too and never depends on the page's navigator.onLine. */
+        offlineBanner = findViewById(R.id.offlineBanner);
+        if (offlineBanner != null) {
+            offlineBanner.setBackgroundColor("oled".equals(resolved) ? 0xFF141414 : 0xFF333333);
+        }
+        setupNetworkCallback();
         
         // Restore persisted pendingDownloadId
         pendingDownloadId = getSharedPreferences("MeterManager", MODE_PRIVATE).getLong("pendingDownloadId", -1);
@@ -116,6 +130,10 @@ public class MainActivity extends Activity {
         webView.setBackgroundColor(0xFF000000);
         settings.setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
         settings.setUserAgentString("Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36");
+        /* Faster first paint: rasterise the page off-screen while it loads and
+           composite the WebView on the GPU layer. */
+        settings.setOffscreenPreRaster(true);
+        webView.setLayerType(View.LAYER_TYPE_HARDWARE, null);
 
         webView.addJavascriptInterface(new NescoBridge(), "NescoBridge");
 
@@ -2194,6 +2212,15 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        try {
+            if (networkCallback != null) {
+                ConnectivityManager cm = (ConnectivityManager) getSystemService(Context.CONNECTIVITY_SERVICE);
+                if (cm != null) cm.unregisterNetworkCallback(networkCallback);
+                networkCallback = null;
+            }
+        } catch (Exception e) {
+            /* callback already gone */
+        }
         super.onDestroy();
         if (updateReceiver != null) {
             try { unregisterReceiver(updateReceiver); } catch (Exception e) {}
@@ -2496,6 +2523,59 @@ public class MainActivity extends Activity {
             String color = isDark ? "#000000" : "#f2f4f8";
             setStatusBarColorDirect(color);
         }, 150);
+    }
+
+    /* ---------- connectivity banner ---------- */
+    private boolean isNetworkOnline() {
+        try {
+            ConnectivityManager cm = (ConnectivityManager) getSystemService(Context.CONNECTIVITY_SERVICE);
+            if (cm == null) return true;
+            Network network = cm.getActiveNetwork();
+            if (network == null) return false;
+            NetworkCapabilities caps = cm.getNetworkCapabilities(network);
+            return caps != null && caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET);
+        } catch (Exception e) {
+            return true;
+        }
+    }
+
+    private void updateOfflineBanner() {
+        if (offlineBanner == null) return;
+        offlineBanner.setVisibility(isNetworkOnline() ? View.GONE : View.VISIBLE);
+    }
+
+    private void setupNetworkCallback() {
+        try {
+            ConnectivityManager cm = (ConnectivityManager) getSystemService(Context.CONNECTIVITY_SERVICE);
+            if (cm == null) return;
+            updateOfflineBanner();
+            networkCallback = new ConnectivityManager.NetworkCallback() {
+                @Override
+                public void onAvailable(Network network) {
+                    mainHandler.post(() -> updateOfflineBanner());
+                }
+
+                @Override
+                public void onLost(Network network) {
+                    mainHandler.post(() -> updateOfflineBanner());
+                }
+
+                @Override
+                public void onCapabilitiesChanged(Network network, NetworkCapabilities caps) {
+                    mainHandler.post(() -> updateOfflineBanner());
+                }
+            };
+            cm.registerDefaultNetworkCallback(networkCallback);
+        } catch (Exception e) {
+            Log.w(TAG, "connectivity callback unavailable", e);
+            updateOfflineBanner();
+        }
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        updateOfflineBanner();
     }
 
     private void checkPendingDownload() {

@@ -10,16 +10,21 @@
 <link rel="icon" type="image/png" href="icons/icon-317.png">
 <link rel="apple-touch-icon" href="icons/icon-317.png">
 <link rel="preconnect" href="https://prepaid.desco.org.bd">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
-<!-- media="print" swap: a blocking Google Fonts stylesheet stalls first paint by
-     hundreds of ms (or seconds on a slow link). Text renders immediately with the
-     fallback font and swaps to Inter when the stylesheet lands. -->
-<link rel="stylesheet" media="print" onload="this.media='all'" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
-<noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap"></noscript>
-<style>html,body{background:#000;color:#e6e1e5}</style>
-<link rel="stylesheet" href="css/styles.css?v=1007">
+<!-- Inter ships in fonts/ and is declared locally in styles.css: no third-party
+     font request is made, so the app never waits on fonts.googleapis.com. -->
+<!-- Critical splash styles are inline so the splash paints on the very first
+     frame, before styles.css arrives on a slow mobile connection. -->
+<style>
+html,body{background:#000;color:#e6e1e5}
+#splash-screen{display:flex;position:fixed;top:0;left:0;right:0;bottom:0;background:#000;align-items:center;justify-content:center;flex-direction:column;gap:16px;z-index:9999;transition:opacity .3s ease}
+#splash-screen.hidden{opacity:0;pointer-events:none}
+#splash-screen img{width:80px;height:80px;border-radius:18px;animation:splashPulse 2s ease-in-out infinite}
+#splash-screen .spinner{width:26px;height:26px;border:3px solid #2c3547;border-top-color:#3b7bdd;border-radius:50%;animation:spin .8s linear infinite;margin:18px auto}
+@keyframes splashPulse{0%,100%{transform:scale(1);opacity:1}50%{transform:scale(1.05);opacity:.8}}
+@keyframes spin{to{transform:rotate(360deg)}}
+</style>
+<link rel="stylesheet" href="css/styles.css?v=1009">
 </head>
 <body>
 
@@ -162,6 +167,8 @@
     </div>
   </header>
 
+  <div id="offlineBanner" class="banner offline-banner" role="status" hidden></div>
+
   <main id="view-home" class="view">
     <div id="homeContent" class="home-content"></div>
   </main>
@@ -185,10 +192,10 @@
 <!-- Bundled locally (js/vendor): three cross-origin gstatic downloads sat on the
      blocking path before boot could run. Same-origin + service-worker cached now;
      gstatic remains the automatic fallback if a local copy is ever missing. -->
-<script src="js/vendor/firebase-app-compat.js" onerror="this.onerror=null;this.src='https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js'"></script>
-<script src="js/vendor/firebase-auth-compat.js" onerror="this.onerror=null;this.src='https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js'"></script>
-<script src="js/vendor/firebase-database-compat.js" onerror="this.onerror=null;this.src='https://www.gstatic.com/firebasejs/10.12.0/firebase-database-compat.js'"></script>
-<script src="firebase-config.js"></script>
-<script src="js/app.js?v=1007"></script>
+<script defer src="js/vendor/firebase-app-compat.js" onerror="this.onerror=null;this.src='https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js'"></script>
+<script defer src="js/vendor/firebase-auth-compat.js" onerror="this.onerror=null;this.src='https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js'"></script>
+<script defer src="js/vendor/firebase-database-compat.js" onerror="this.onerror=null;this.src='https://www.gstatic.com/firebasejs/10.12.0/firebase-database-compat.js'"></script>
+<script defer src="firebase-config.js"></script>
+<script defer src="js/app.js?v=1009"></script>
 </body>
 </html>

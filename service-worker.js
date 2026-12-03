@@ -5,8 +5,8 @@
      cold start never waits on the wire, and the late network response still
      refreshes the cache in the background so the NEXT launch picks it up.
    Cross-origin requests (fonts, analytics, portal APIs) are left alone. */
-const CACHE = 'metermanager-v28';
-const NETWORK_TIMEOUT = 800;
+const CACHE = 'metermanager-v29';
+const NETWORK_TIMEOUT = 400;
 const ASSETS = [
   './',
   './index.html',
@@ -16,6 +16,11 @@ const ASSETS = [
   './js/vendor/firebase-auth-compat.js',
   './js/vendor/firebase-database-compat.js',
   './firebase-config.js',
+  './fonts/inter-400.woff2',
+  './fonts/inter-500.woff2',
+  './fonts/inter-600.woff2',
+  './fonts/inter-700.woff2',
+  './fonts/inter-800.woff2',
   './manifest.webmanifest',
   './icons/icon-electricity.svg',
   './icons/icon-512.png',

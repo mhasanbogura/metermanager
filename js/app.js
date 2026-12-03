@@ -134,6 +134,7 @@ const I18N = {
     'settings.reset_password': 'Reset Password',
     'settings.cloud_sync': 'Cloud Sync', 'settings.cloud_synced': 'Meters synced to your account',
     'settings.cloud_offline': 'Offline – data saved locally',
+    'offline.warn': "You're offline. Balance updates when connected.",
   },
   bn: {
     'app.name': 'মিটার ম্যানেজার',
@@ -264,12 +265,16 @@ const I18N = {
     'settings.desco_added': 'DESCO অ্যাকাউন্ট যোগ হয়েছে: {n}',
     'settings.cloud_sync': 'ক্লাউড সিঙ্ক', 'settings.cloud_synced': 'মিটার আপনার অ্যাকাউন্টে সিঙ্ক হয়েছে',
     'settings.cloud_offline': 'অফলাইন – তথ্য স্থানীয়ভাবে সংরক্ষিত',
+    'offline.warn': 'আপনি অফলাইনে আছেন। সংযোগ ফিরলে ব্যালেন্স আপডেট হবে।',
   }
 };
 
 /* ================= state ================= */
 const LS_METERS = 'prepaidpro.meters.v1';
 const LS_SETTINGS = 'prepaidpro.settings.v1';
+/* '0' = known signed-out device, '1' = has/had a session. Lets startup skip the
+   "wait for a restored session" pause when there is nothing to restore. */
+const LS_SIGNED_IN = 'prepaidpro.signed_in.v1';
 const MAX_METERS = Infinity;
 const LOW_BALANCE = 200;
 const WHATSAPP = 'https://wa.me/8801721665453';
@@ -2376,6 +2381,9 @@ function initUi() {
       currentMeterId = null; showView('home');
     }
   });
+  window.addEventListener('online', updateOfflineBanner);
+  window.addEventListener('offline', updateOfflineBanner);
+  updateOfflineBanner();
   syncSettingsUi();
 }
 function renderSettings() {
@@ -2539,7 +2547,7 @@ function renderSettings() {
     </div>
 
     <div style="text-align:center;margin-top:40px;padding:16px 0;border-top:1px solid var(--border)">
-      <span style="font-size:11px;color:var(--text-2);font-family:serif;letter-spacing:0.5px">Version ${'1.3.96'} (build ${'1031'})</span>
+      <span style="font-size:11px;color:var(--text-2);font-family:serif;letter-spacing:0.5px">Version ${'1.3.98'} (build ${'1037'})</span>
     </div>`;
 
   const autoUpdateToggle = $('#settAutoUpdate');
@@ -3054,6 +3062,13 @@ function startBrandSub() {
   show();
   brandSubTimer = setInterval(show, 5000);
 }
+function updateOfflineBanner() {
+  const el = $('#offlineBanner');
+  if (!el) return;
+  const offline = !navigator.onLine;
+  el.hidden = !offline;
+  el.textContent = offline ? t('offline.warn') : '';
+}
 function applyLang() {
   langs = I18N[state.settings.lang] || I18N.en;
   document.documentElement.lang = state.settings.lang;
@@ -3061,6 +3076,7 @@ function applyLang() {
   document.title = t('app.name');
   $$('[data-i18n]').forEach(el => { el.innerHTML = t(el.dataset.i18n); });
   startBrandSub();
+  updateOfflineBanner();
   renderHome();
 }
 function applyTheme() {
@@ -3137,9 +3153,9 @@ function showApp() {
 }
 function hideSplash(immediate) {
   const elapsed = (typeof performance !== 'undefined') ? performance.now() : 1000;
-  /* 350ms floor: long enough to avoid a one-frame flash of the login screen on a
-     very fast load, short enough not to feel like a stall on cold start. */
-  const wait = immediate ? 0 : Math.max(0, 350 - elapsed);
+  /* Short floor: avoids a one-frame flash of the login screen on a very fast
+     load without holding the splash on screen during a quick start. */
+  const wait = immediate ? 0 : Math.max(0, 120 - elapsed);
   setTimeout(() => {
     const splash = document.getElementById('splash-screen');
     if (splash && !splash.classList.contains('hidden')) {
@@ -3275,6 +3291,7 @@ function showResetPasswordDialog() {
     ]);
 }
 async function signOut() {
+  try { localStorage.setItem(LS_SIGNED_IN, '0'); } catch (e) {}
   try { await auth.signOut(); } catch {}
 }
 async function deleteAccount() {
@@ -3425,9 +3442,12 @@ async function boot() {
   registerSw();
   let authResolved = false;
   let loginTimer = null;
+  let signedInHint = null;
+  try { signedInHint = localStorage.getItem(LS_SIGNED_IN); } catch (e) {}
   auth.onAuthStateChanged(async (user) => {
     if (user) {
       authResolved = true;
+      try { localStorage.setItem(LS_SIGNED_IN, '1'); } catch (e) {}
       if (loginTimer) { clearTimeout(loginTimer); loginTimer = null; }
       currentUser = user;
       showApp();
@@ -3456,16 +3476,19 @@ async function boot() {
          (keep splash) instead of flashing the login screen on every refresh. */
       if (loginTimer) clearTimeout(loginTimer);
       /* 1s: long enough for a restored session to arrive from IndexedDB, short
-         enough that a cold start never sits on the splash for 2+ extra seconds. */
+         enough that a cold start never sits on the splash for 2+ extra seconds.
+         A device already known to be signed out has nothing to restore, so it
+         skips the pause entirely and opens straight away. */
       loginTimer = setTimeout(async () => {
         loginTimer = null;
         if (currentUser) return;
         authResolved = true;
         currentUser = null;
+        try { localStorage.setItem(LS_SIGNED_IN, '0'); } catch (e) {}
         hideSplash();
         try { if (!(await openSharedMeter())) showAuthScreen('auth-screen'); }
         catch (e) { showAuthScreen('auth-screen'); }
-      }, 1000);
+      }, signedInHint === '0' ? 0 : 1000);
     }
   });
   if (window.NescoBridge && typeof window.NescoBridge.getPendingGoogleToken === 'function') {
