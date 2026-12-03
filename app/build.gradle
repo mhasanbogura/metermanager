@@ -138,13 +138,19 @@ task updateWebVersion {
 }
 
 // ---------------------------------------------------------------------------
-// Auto changelog
-// Rebuilds RELEASE_NOTES.md on every publishing build from the work that is
-// about to be committed (files added/changed) plus any commit messages made
-// since the previous release tag. Entries are grouped into the three release
-// sections, so each release page describes that build instead of repeating
-// the same text. Version-only bumps are skipped on purpose.
+// Release notes, same four-section style as the Mess Manager releases:
+//   ## New Features / ## Improvements / ## Changes / ## Bug Fixes
+// followed by a footer "---\n\nv<version> · build <n> · <date>".
+// The notes are generated on every publishing build from the files that
+// changed since the previous release commit, so every release page differs.
+// A section with no items is left out entirely. The release task archives the
+// notes to release-notes/v<version>.md and resets RELEASE_NOTES.md to the
+// empty four-section template, so the draft starts clean for the next build.
 // ---------------------------------------------------------------------------
+def emptyReleaseNotes = {
+    "## New Features\n\n- \n\n## Improvements\n\n- \n\n## Changes\n\n- \n\n## Bug Fixes\n\n- \n"
+}
+
 def gitCapture = { List<String> args ->
     def out = new ByteArrayOutputStream()
     exec {
@@ -158,80 +164,82 @@ def gitCapture = { List<String> args ->
 }
 
 task generateReleaseNotes {
+    group = 'distribution'
+    description = "Writes this build's New Features / Improvements / Changes / Bug Fixes notes"
     doLast {
-        // Commit subjects since the previous release tag (manual work commits).
-        def prevTag = gitCapture(['describe', '--tags', '--abbrev=0', 'HEAD']).trim()
-        def range = prevTag ? "${prevTag}..HEAD" : 'HEAD'
-        def subjects = gitCapture(['log', '--pretty=format:%s', range]).readLines().findAll { it.trim() }
+        def repoRoot = file('..')
+        def range = 'HEAD'
+        def notesPath = new File(repoRoot, 'RELEASE_NOTES.md')
 
-        // Work in this build that is not committed yet.
-        def statusLines = gitCapture(['status', '--porcelain']).readLines().findAll { it.trim() }
-        def paths = statusLines.collect { it.length() > 3 ? it.substring(3).trim() : '' }
-            .collect { it.replaceAll('^"|"$', '') }
-            .findAll { it && !it.contains(' -> ') }
+        // Real changed lines in a file; the version stamp does not count.
+        def realLines = { String path ->
+            def diff = gitCapture(['diff', range, '--', path])
+            if (!diff) return 0
+            diff.readLines().findAll { l ->
+                (l.startsWith('+') || l.startsWith('-')) &&
+                !l.startsWith('+++') && !l.startsWith('---') &&
+                !l.contains('Version ${') &&
+                !l.contains('versionCode') && !l.contains('versionName')
+            }.size()
+        }
+        // Build outputs, the APK, the keystore, the notes archive and the
+        // version files are release plumbing, not changes to list.
+        def skip = { String p ->
+            def n = p.toLowerCase()
+            n.endsWith('.apk') || n.endsWith('.log') || n.endsWith('.tmp') ||
+            n.endsWith('.png') || n.endsWith('.jpg') || n.endsWith('.jpeg') ||
+            n.endsWith('.webp') || n.endsWith('.gif') ||
+            n.endsWith('version.properties') ||
+            n.contains('keystore') || n == 'release_notes.md' ||
+            n.startsWith('.cloud-attachments/') ||
+            n.startsWith('release-notes/') ||
+            n.contains('/build/') || n.contains('build/generated')
+        }
 
-        def versionOnly = { String p ->
-            def changed = gitCapture(['diff', '-U0', 'HEAD', '--', p]).readLines().findAll {
-                (it.startsWith('+') || it.startsWith('-')) &&
-                !it.startsWith('+++') && !it.startsWith('---')
+        def files = []
+        gitCapture(['diff', '--name-status', range]).readLines().each { line ->
+            def parts = line.split('\t')
+            if (parts.length >= 2) files << [parts[0].trim(), parts[parts.length - 1].trim()]
+        }
+        gitCapture(['status', '--porcelain']).readLines().each { line ->
+            if (line.startsWith('??')) files << ['??', line.substring(2).trim()]
+        }
+
+        def order = ['## New Features', '## Improvements', '## Changes', '## Bug Fixes']
+        def buckets = [:]
+        order.each { buckets[it] = [] }
+        files.each { entry ->
+            def code = entry[0]
+            def path = entry[1]
+            if (!path || skip(path)) return
+            def added = (code == 'A' || code == '??')
+            if (!added && realLines(path) == 0) return
+            def n = path.toLowerCase()
+            def section
+            if (added) section = '## New Features'
+            else if (n.endsWith('.css') || n.endsWith('.html') || n.contains('/res/')) section = '## Improvements'
+            else if (n.endsWith('.gradle') || n.endsWith('.md') || n.endsWith('.json') ||
+                    n.endsWith('.xml') || n.endsWith('.yml') || n.endsWith('.yaml')) section = '## Changes'
+            else section = '## Bug Fixes'
+            def item = added ? "- New `${path}`" : "- Updated `${path}`"
+            if (!buckets[section].contains(item)) buckets[section] << item
+        }
+
+        def date = new java.text.SimpleDateFormat('yyyy-MM-dd').format(new Date())
+        def body = new StringBuilder()
+        order.each { key ->
+            def items = buckets[key]
+            // When a section has no items it is not shown at all.
+            if (items.isEmpty()) return
+            if (items.size() > 6) {
+                items = items[0..5] + ["- and ${buckets[key].size() - 6} more file(s)".toString()]
             }
-            !changed.isEmpty() && changed.every {
-                it.contains('Version ${') || it.contains('versionCode') || it.contains('versionName')
-            }
+            body << key << '\n\n' << items.join('\n') << '\n\n'
         }
-
-        def areaFor = { String p ->
-            if (p.startsWith('app/src/main/java')) return 'Android app: main screen'
-            if (p.startsWith('app/src/main/res/layout')) return 'Android app: layout'
-            if (p.startsWith('app/src/main/res/values')) return 'Android app: text and strings'
-            if (p.startsWith('app/src/main/res/drawable')) return 'Android app: icons'
-            if (p == 'app/src/main/AndroidManifest.xml') return 'Android app: manifest and permissions'
-            if (p.startsWith('app/src/main')) return 'Android app'
-            if (p == 'js/app.js') return 'Web app: script'
-            if (p.startsWith('css/')) return 'Web app: styles'
-            if (p == 'index.html') return 'Web app: page'
-            if (p == 'service-worker.js') return 'Web app: offline cache'
-            if (p.startsWith('fonts/') || p.startsWith('icons/')) return 'Web app: assets'
-            if (p == 'app/build.gradle' || p == 'build.gradle' || p == 'settings.gradle' ||
-                p == 'gradle.properties' || p == 'package.json') return 'Build configuration'
-            return null
-        }
-
-        def newFeatures = new LinkedHashSet<String>()
-        def improvements = new LinkedHashSet<String>()
-        def fixes = new LinkedHashSet<String>()
-
-        subjects.each { s ->
-            def low = s.toLowerCase()
-            if (low.startsWith('meter manager v')) return
-            if (low.startsWith('feat') || low.startsWith('add ') || low.startsWith('new ')) newFeatures << s
-            else if (low.startsWith('fix') || low.startsWith('hotfix') || low.contains('bug')) fixes << s
-            else improvements << s
-        }
-
-        paths.each { p ->
-            if (p == 'RELEASE_NOTES.md') return
-            if (p == 'app/version.properties') return
-            if (p == 'js/app.js' && versionOnly(p)) return
-            def area = areaFor(p)
-            if (area != null) improvements << area
-        }
-
-        def stamp = new java.text.SimpleDateFormat('yyyy-MM-dd HH:mm').format(new Date())
-        def section = { String title, Collection<String> items ->
-            def sb = new StringBuilder()
-            sb.append("## ${title}\n")
-            if (items.isEmpty()) sb.append('\n- (none)\n')
-            else items.each { sb.append('\n- ').append(it).append('\n') }
-            return sb.toString()
-        }
-        def body = section('New Features', newFeatures) + '\n' +
-                   section('Improvements', improvements) + '\n' +
-                   section('Bug Fixes', fixes) + '\n' +
-                   "Version '${newVn}' (build '${newVc}') — ${stamp}\n"
-
-        new File(rootProject.projectDir, 'RELEASE_NOTES.md').setText(body, 'UTF-8')
-        println "Generated release notes for v${newVn} (build ${newVc}):\n${body}"
+        body << '---\n\n' << "v${newVn} · build ${newVc} · ${date}\n"
+        notesPath.setText(body.toString(), 'UTF-8')
+        def count = buckets.values().sum { it.size() } as int
+        println "Release notes generated for v${newVn} build ${newVc}: ${count} item(s)"
     }
 }
 
@@ -275,6 +283,17 @@ task uploadToGitHub {
             println 'GitHub: nothing to upload'
             return
         }
+        // Archive this release's notes and clear the draft BEFORE the commit, so
+        // the previous release page stays documented, the next release starts
+        // empty, and the same text can never be published twice.
+        def notesFile = new File(rootProject.projectDir, 'RELEASE_NOTES.md')
+        def notesBody = notesFile.exists() ? notesFile.getText('UTF-8').trim() : ''
+        def releaseNotes = notesBody ? notesBody : 'Maintenance build'
+        def notesDir = new File(rootProject.projectDir, 'release-notes')
+        notesDir.mkdirs()
+        new File(notesDir, "v${newVn}.md").setText(releaseNotes + '\n', 'UTF-8')
+        notesFile.setText(emptyReleaseNotes(), 'UTF-8')
+
         exec { commandLine 'git', 'add', '-A'; workingDir = file('..') }
         exec {
             commandLine 'git', 'commit', '-m', "Meter Manager v${newVn} (build ${newVc})"
@@ -321,18 +340,12 @@ task uploadToGitHub {
             }
             assets << tmpApk.absolutePath
         }
-        /* Embed the auto-generated RELEASE_NOTES.md verbatim, so every release
-           carries the ## New Features / ## Improvements / ## Bug Fixes list for
-           this build, with nothing else prepended. */
-        def notesFile = new File(rootProject.projectDir, 'RELEASE_NOTES.md')
-        def notesBody = notesFile.exists() ? notesFile.getText('UTF-8').trim() : ''
-        def notes = notesBody ? notesBody : 'Maintenance build'
-        println "GitHub: release notes\n${notes}"
+        println "GitHub: release notes\n${releaseNotes}"
 
         exec {
             commandLine([ghBin, 'release', 'create', tagName] + assets +
                 ['--title', "Meter Manager v${newVn} (build ${newVc})",
-                 '--notes', notes,
+                 '--notes', releaseNotes,
                  '--latest'])
             workingDir = file('..')
         }
