@@ -137,22 +137,101 @@ task updateWebVersion {
     }
 }
 
-task updateReleaseNotes {
+// ---------------------------------------------------------------------------
+// Auto changelog
+// Rebuilds RELEASE_NOTES.md on every publishing build from the work that is
+// about to be committed (files added/changed) plus any commit messages made
+// since the previous release tag. Entries are grouped into the three release
+// sections, so each release page describes that build instead of repeating
+// the same text. Version-only bumps are skipped on purpose.
+// ---------------------------------------------------------------------------
+def gitCapture = { List<String> args ->
+    def out = new ByteArrayOutputStream()
+    exec {
+        commandLine(['git'] + args)
+        workingDir = file('..')
+        standardOutput = out
+        errorOutput = new ByteArrayOutputStream()
+        ignoreExitValue true
+    }
+    out.toString('UTF-8')
+}
+
+task generateReleaseNotes {
     doLast {
-        def notesFile = new File(rootProject.projectDir, 'RELEASE_NOTES.md')
-        if (notesFile.exists()) {
-            def content = notesFile.text
-            // Normalize legacy section headers to the canonical names so every
-            // build publishes "New Features / Improvements / Bug Fixes".
-            content = content.replaceAll('(?m)^##\\s*New\\s*$', '## New Features')
-            content = content.replaceAll('(?m)^##\\s*Changes\\s*$', '## Improvements')
-            content = content.replaceAll('(?m)^##\\s*Fixes\\s*$', '## Bug Fixes')
-            // Keep the version token in the notes in sync with this build, so the
-            // published text changes on every build (mirrors updateWebVersion).
-            content = content.replaceAll("Version '[0-9]+\\.[0-9]+\\.[0-9]+' \\(build '[0-9]+'\\)", "Version '" + newVn + "' (build '" + newVc + "')")
-            notesFile.text = content
-            println 'Updated release notes (headers + version)'
+        // Commit subjects since the previous release tag (manual work commits).
+        def prevTag = gitCapture(['describe', '--tags', '--abbrev=0', 'HEAD']).trim()
+        def range = prevTag ? "${prevTag}..HEAD" : 'HEAD'
+        def subjects = gitCapture(['log', '--pretty=format:%s', range]).readLines().findAll { it.trim() }
+
+        // Work in this build that is not committed yet.
+        def statusLines = gitCapture(['status', '--porcelain']).readLines().findAll { it.trim() }
+        def paths = statusLines.collect { it.length() > 3 ? it.substring(3).trim() : '' }
+            .collect { it.replaceAll('^"|"$', '') }
+            .findAll { it && !it.contains(' -> ') }
+
+        def versionOnly = { String p ->
+            def changed = gitCapture(['diff', '-U0', 'HEAD', '--', p]).readLines().findAll {
+                (it.startsWith('+') || it.startsWith('-')) &&
+                !it.startsWith('+++') && !it.startsWith('---')
+            }
+            !changed.isEmpty() && changed.every {
+                it.contains('Version ${') || it.contains('versionCode') || it.contains('versionName')
+            }
         }
+
+        def areaFor = { String p ->
+            if (p.startsWith('app/src/main/java')) return 'Android app: main screen'
+            if (p.startsWith('app/src/main/res/layout')) return 'Android app: layout'
+            if (p.startsWith('app/src/main/res/values')) return 'Android app: text and strings'
+            if (p.startsWith('app/src/main/res/drawable')) return 'Android app: icons'
+            if (p == 'app/src/main/AndroidManifest.xml') return 'Android app: manifest and permissions'
+            if (p.startsWith('app/src/main')) return 'Android app'
+            if (p == 'js/app.js') return 'Web app: script'
+            if (p.startsWith('css/')) return 'Web app: styles'
+            if (p == 'index.html') return 'Web app: page'
+            if (p == 'service-worker.js') return 'Web app: offline cache'
+            if (p.startsWith('fonts/') || p.startsWith('icons/')) return 'Web app: assets'
+            if (p == 'app/build.gradle' || p == 'build.gradle' || p == 'settings.gradle' ||
+                p == 'gradle.properties' || p == 'package.json') return 'Build configuration'
+            return null
+        }
+
+        def newFeatures = new LinkedHashSet<String>()
+        def improvements = new LinkedHashSet<String>()
+        def fixes = new LinkedHashSet<String>()
+
+        subjects.each { s ->
+            def low = s.toLowerCase()
+            if (low.startsWith('meter manager v')) return
+            if (low.startsWith('feat') || low.startsWith('add ') || low.startsWith('new ')) newFeatures << s
+            else if (low.startsWith('fix') || low.startsWith('hotfix') || low.contains('bug')) fixes << s
+            else improvements << s
+        }
+
+        paths.each { p ->
+            if (p == 'RELEASE_NOTES.md') return
+            if (p == 'app/version.properties') return
+            if (p == 'js/app.js' && versionOnly(p)) return
+            def area = areaFor(p)
+            if (area != null) improvements << area
+        }
+
+        def stamp = new java.text.SimpleDateFormat('yyyy-MM-dd HH:mm').format(new Date())
+        def section = { String title, Collection<String> items ->
+            def sb = new StringBuilder()
+            sb.append("## ${title}\n")
+            if (items.isEmpty()) sb.append('\n- (none)\n')
+            else items.each { sb.append('\n- ').append(it).append('\n') }
+            return sb.toString()
+        }
+        def body = section('New Features', newFeatures) + '\n' +
+                   section('Improvements', improvements) + '\n' +
+                   section('Bug Fixes', fixes) + '\n' +
+                   "Version '${newVn}' (build '${newVc}') — ${stamp}\n"
+
+        new File(rootProject.projectDir, 'RELEASE_NOTES.md').setText(body, 'UTF-8')
+        println "Generated release notes for v${newVn} (build ${newVc}):\n${body}"
     }
 }
 
@@ -160,7 +239,6 @@ tasks.configureEach { task ->
     if (task.name.startsWith('assemble')) {
         task.dependsOn updateVersionProperties
         task.dependsOn updateWebVersion
-        task.dependsOn updateReleaseNotes
     }
 }
 
@@ -243,12 +321,9 @@ task uploadToGitHub {
             }
             assets << tmpApk.absolutePath
         }
-        /* Release notes, same shape as the Mess Manager releases: the version
-           header and package, then RELEASE_NOTES.md from the repo root embedded
-           verbatim (## New / ## Changes / ## Fixes). Write the entries for a
-           build in that file before running it. */
-        /* Embed RELEASE_NOTES.md verbatim, so every release carries the full
-           ## New / ## Changes / ## Fixes list with nothing else prepended. */
+        /* Embed the auto-generated RELEASE_NOTES.md verbatim, so every release
+           carries the ## New Features / ## Improvements / ## Bug Fixes list for
+           this build, with nothing else prepended. */
         def notesFile = new File(rootProject.projectDir, 'RELEASE_NOTES.md')
         def notesBody = notesFile.exists() ? notesFile.getText('UTF-8').trim() : ''
         def notes = notesBody ? notesBody : 'Maintenance build'
@@ -270,6 +345,7 @@ task uploadToGitHub {
 afterEvaluate {
     assembleDebug.finalizedBy deployApk
     deployApk.finalizedBy uploadToGitHub
+    uploadToGitHub.dependsOn generateReleaseNotes
     // Run with -PskipGitHub to build and deploy the APK only (no commit, push or release)
     uploadToGitHub.onlyIf { !project.hasProperty('skipGitHub') }
 }
