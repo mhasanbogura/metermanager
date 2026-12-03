@@ -147,8 +147,11 @@ task updateReleaseNotes {
             content = content.replaceAll('(?m)^##\\s*New\\s*$', '## New Features')
             content = content.replaceAll('(?m)^##\\s*Changes\\s*$', '## Improvements')
             content = content.replaceAll('(?m)^##\\s*Fixes\\s*$', '## Bug Fixes')
+            // Keep the version token in the notes in sync with this build, so the
+            // published text changes on every build (mirrors updateWebVersion).
+            content = content.replaceAll("Version '[0-9]+\\.[0-9]+\\.[0-9]+' \\(build '[0-9]+'\\)", "Version '" + newVn + "' (build '" + newVc + "')")
             notesFile.text = content
-            println 'Normalized release notes section headers'
+            println 'Updated release notes (headers + version)'
         }
     }
 }
