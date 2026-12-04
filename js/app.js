@@ -2364,6 +2364,7 @@ function initUi() {
   });
   $('#btnRefreshAll').onclick = async () => {
     const el = $('#refreshIcon'); el.parentElement.classList.add('spinning');
+    refreshUserAvatar(currentUser);
     await refreshAllMeters({ tries: 3 });
     saveMeters();
     el.parentElement.classList.remove('spinning');
@@ -2387,7 +2388,7 @@ function renderSettings() {
   const initial = currentUser ? (currentUser.displayName || currentUser.email || '?')[0].toUpperCase() : '';
   const profileHtml = currentUser ? `
     <div class="sett-profile">
-      <div class="sett-avatar">${esc(initial)}</div>
+      <div class="sett-avatar">${avatarMarkup(initial)}</div>
       <div class="sett-profile-info">
         <div class="sett-profile-name">${esc(currentUser.displayName || 'User')}</div>
         <div class="sett-profile-email">${esc(currentUser.email || '')}</div>
@@ -2542,7 +2543,7 @@ function renderSettings() {
     </div>
 
     <div style="text-align:center;margin-top:40px;padding:16px 0;border-top:1px solid var(--border)">
-      <span style="font-size:11px;color:var(--text-2);font-family:serif;letter-spacing:0.5px">Version ${'1.4.7'} (build ${'1064'})</span>
+      <span style="font-size:11px;color:var(--text-2);font-family:serif;letter-spacing:0.5px">Version ${'1.4.8'} (build ${'1067'})</span>
     </div>`;
 
   const autoUpdateToggle = $('#settAutoUpdate');
@@ -3015,6 +3016,87 @@ function brandUserName() {
   if (!currentUser) return '';
   return currentUser.displayName || (currentUser.email ? currentUser.email.split('@')[0] : '') || '';
 }
+/* Gmail (Google account) profile picture. Cached per user id so the header
+   paints immediately on the next launch and while offline; every load and
+   every Refresh re-reads the picture bytes so a change made in Gmail shows up
+   here too (the photo URL itself never changes). */
+const LS_AVATAR = 'mm.userAvatar';
+var avatarFetchSeq = 0;
+function readAvatarCache() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(LS_AVATAR) || 'null');
+    if (saved && currentUser && saved.uid === currentUser.uid) return saved.src || '';
+  } catch (e) {}
+  return '';
+}
+function avatarSrc() {
+  return readAvatarCache() || (currentUser && currentUser.photoURL) || '';
+}
+function saveAvatarCache(uid, src) {
+  try { localStorage.setItem(LS_AVATAR, JSON.stringify({ uid: uid, src: src })); } catch (e) {}
+}
+function setAvatar(el, initial) {
+  if (!el) return;
+  const src = avatarSrc();
+  const img = el.querySelector('img.avatar-img');
+  if (!src) {
+    if (img) img.remove();
+    el.textContent = initial;
+    return;
+  }
+  if (img) {
+    if (img.getAttribute('src') !== src) img.src = src;
+    return;
+  }
+  el.textContent = '';
+  const next = document.createElement('img');
+  next.className = 'avatar-img';
+  next.alt = '';
+  next.decoding = 'async';
+  next.onerror = () => { next.remove(); el.textContent = initial; };
+  next.src = src;
+  el.appendChild(next);
+}
+function avatarMarkup(initial) {
+  const src = avatarSrc();
+  if (!src) return esc(initial);
+  const fallback = esc(initial).replace(/'/g, '&#39;');
+  return `<img class="avatar-img" alt="" decoding="async" src="${esc(src)}" onerror="this.parentNode.textContent='${fallback}';this.remove();">`;
+}
+function updateAvatars() {
+  const name = brandUserName();
+  setAvatar(document.getElementById('brandAvatar'), (name || '?').charAt(0).toUpperCase());
+  const sett = document.querySelector('.sett-avatar');
+  if (sett) {
+    const initial = currentUser ? (currentUser.displayName || currentUser.email || '?').charAt(0).toUpperCase() : '';
+    setAvatar(sett, initial);
+  }
+}
+async function refreshUserAvatar(user) {
+  if (!user || !user.uid) return;
+  const uid = user.uid;
+  const url = user.photoURL || '';
+  if (!url) { saveAvatarCache(uid, ''); updateAvatars(); return; }
+  const seq = ++avatarFetchSeq;
+  let src = '';
+  try {
+    const res = await fetch(url, { cache: 'no-store' });
+    if (res.ok) {
+      const blob = await res.blob();
+      if (blob && blob.size > 0 && blob.size < 500000) {
+        src = await new Promise((ok, fail) => {
+          const fr = new FileReader();
+          fr.onload = () => ok(String(fr.result || ''));
+          fr.onerror = fail;
+          fr.readAsDataURL(blob);
+        });
+      }
+    }
+  } catch (e) { /* offline or CORS: the photo URL still renders */ }
+  if (seq !== avatarFetchSeq || !currentUser || currentUser.uid !== uid) return;
+  saveAvatarCache(uid, src || url);
+  updateAvatars();
+}
 function startBrandSub() {
   clearInterval(brandSubTimer);
   const appFace = document.getElementById('brandApp');
@@ -3026,7 +3108,7 @@ function startBrandSub() {
   const greetEl = document.getElementById('brandGreet');
   const avatarEl = document.getElementById('brandAvatar');
   if (nameEl) nameEl.textContent = name;
-  if (avatarEl) avatarEl.textContent = (name || '?').charAt(0).toUpperCase();
+  if (avatarEl) updateAvatars();
   sub.textContent = t('brand.sub1');
   let step = 0;
   const swap = el => {
@@ -3437,6 +3519,7 @@ async function boot() {
       try { localStorage.setItem(LS_SIGNED_IN, '1'); } catch (e) {}
       if (loginTimer) { clearTimeout(loginTimer); loginTimer = null; }
       currentUser = user;
+      refreshUserAvatar(user);
       showApp();
       applyLang();
       showView('home');

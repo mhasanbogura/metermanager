@@ -459,7 +459,13 @@ table.list.hist tr.hist-month-total td:first-child { text-align: left; padding-l
   width: 34px; height: 34px; border-radius: 9px; flex-shrink: 0;
   display: flex; align-items: center; justify-content: center;
   background: var(--primary); color: #fff; font-size: 15px; font-weight: 700;
-  line-height: 1; text-transform: uppercase;
+  line-height: 1; text-transform: uppercase; overflow: hidden;
+}
+/* Gmail profile picture fills the avatar, keeping the same rounded-square
+   shape as the app icon next to it. */
+.avatar-img {
+  width: 100%; height: 100%; display: block; object-fit: cover;
+  border-radius: inherit; background: var(--surface-2);
 }
 .card {
   background: var(--surface); border: 1.5px solid var(--card-border); border-radius: 16px;
@@ -491,7 +497,7 @@ table.list.hist tr.hist-month-total td:first-child { text-align: left; padding-l
   /* Same corner radius as the cards it sits in. */
   width: 52px; height: 52px; border-radius: var(--radius); flex-shrink: 0;
   background: var(--primary); color: #fff; display: flex; align-items: center; justify-content: center;
-  font-size: 22px; font-weight: 700; text-transform: uppercase;
+  font-size: 22px; font-weight: 700; text-transform: uppercase; overflow: hidden;
 }
 .sett-profile-info { min-width: 0; }
 .sett-profile-name { font-size: 16px; font-weight: 700; color: var(--text); }

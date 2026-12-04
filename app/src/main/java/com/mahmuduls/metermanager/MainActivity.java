@@ -113,7 +113,7 @@ public class MainActivity extends Activity {
            screens too and never depends on the page's navigator.onLine. */
         offlineBanner = findViewById(R.id.offlineBanner);
         if (offlineBanner != null) {
-            offlineBanner.setBackgroundColor("oled".equals(resolved) ? 0xFF3A3A3A : 0xFF333333);
+            offlineBanner.setBackgroundColor(0xFF424242);
         }
         setupNetworkCallback();
         
