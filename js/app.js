@@ -833,7 +833,6 @@ async function refreshAllMeters(opts = {}) {
   if (!navigator.onLine) {
     state.meters.forEach(m => { m.loading = false; });
     renderHome();
-    toast('No internet connection');
     return;
   }
   state.meters.forEach(m => { m.loading = true; m.err = null; });
@@ -2543,7 +2542,7 @@ function renderSettings() {
     </div>
 
     <div style="text-align:center;margin-top:40px;padding:16px 0;border-top:1px solid var(--border)">
-      <span style="font-size:11px;color:var(--text-2);font-family:serif;letter-spacing:0.5px">Version ${'1.4.8'} (build ${'1067'})</span>
+      <span style="font-size:11px;color:var(--text-2);font-family:serif;letter-spacing:0.5px">Version ${'1.4.9'} (build ${'1070'})</span>
     </div>`;
 
   const autoUpdateToggle = $('#settAutoUpdate');
@@ -3022,6 +3021,14 @@ function brandUserName() {
    here too (the photo URL itself never changes). */
 const LS_AVATAR = 'mm.userAvatar';
 var avatarFetchSeq = 0;
+function gmailPhotoUrl(u) {
+  if (!u) return '';
+  if (typeof u.photoURL === 'string' && u.photoURL.trim()) return u.photoURL.trim();
+  /* Some sessions expose the Google picture only on the provider entry. */
+  const provs = Array.isArray(u.providerData) ? u.providerData : [];
+  const p = provs.find(x => x && typeof x.photoURL === 'string' && x.photoURL.trim());
+  return p ? p.photoURL.trim() : '';
+}
 function readAvatarCache() {
   try {
     const saved = JSON.parse(localStorage.getItem(LS_AVATAR) || 'null');
@@ -3030,7 +3037,7 @@ function readAvatarCache() {
   return '';
 }
 function avatarSrc() {
-  return readAvatarCache() || (currentUser && currentUser.photoURL) || '';
+  return readAvatarCache() || gmailPhotoUrl(currentUser);
 }
 function saveAvatarCache(uid, src) {
   try { localStorage.setItem(LS_AVATAR, JSON.stringify({ uid: uid, src: src })); } catch (e) {}
@@ -3074,13 +3081,24 @@ function updateAvatars() {
 }
 async function refreshUserAvatar(user) {
   if (!user || !user.uid) return;
-  const uid = user.uid;
-  const url = user.photoURL || '';
+  /* Re-read the Google profile so a picture changed at Google shows up here too:
+     Firebase caches the user record from the last sign-in, so its photoURL can
+     be old until the user is reloaded (Mess Manager does the same). */
+  if (navigator.onLine && typeof user.reload === 'function') {
+    try { await user.reload(); } catch (e) {}
+  }
+  const fresh = (typeof auth !== 'undefined' && auth.currentUser) ? auth.currentUser : user;
+  const uid = fresh.uid;
+  const url = gmailPhotoUrl(fresh);
   if (!url) { saveAvatarCache(uid, ''); updateAvatars(); return; }
+  /* Cache-bust the Google photo URL so a picture changed at Google replaces the
+     WebView's cached copy instead of keeping the old image. Google's image CDN
+     ignores the extra query parameter. */
+  const busted = url + (url.indexOf('?') === -1 ? '?' : '&') + 'cb=' + Date.now();
   const seq = ++avatarFetchSeq;
-  let src = '';
+  let src = busted;
   try {
-    const res = await fetch(url, { cache: 'no-store' });
+    const res = await fetch(busted, { cache: 'no-store' });
     if (res.ok) {
       const blob = await res.blob();
       if (blob && blob.size > 0 && blob.size < 500000) {
@@ -3092,7 +3110,7 @@ async function refreshUserAvatar(user) {
         });
       }
     }
-  } catch (e) { /* offline or CORS: the photo URL still renders */ }
+  } catch (e) { /* CORS or offline: the <img> still loads the URL directly */ }
   if (seq !== avatarFetchSeq || !currentUser || currentUser.uid !== uid) return;
   saveAvatarCache(uid, src || url);
   updateAvatars();
