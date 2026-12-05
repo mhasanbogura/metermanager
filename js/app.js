@@ -2542,7 +2542,7 @@ function renderSettings() {
     </div>
 
     <div style="text-align:center;margin-top:40px;padding:16px 0;border-top:1px solid var(--border)">
-      <span style="font-size:11px;color:var(--text-2);font-family:serif;letter-spacing:0.5px">Version ${'1.4.9'} (build ${'1070'})</span>
+      <span style="font-size:11px;color:var(--text-2);font-family:serif;letter-spacing:0.5px">Version ${'1.4.10'} (build ${'1073'})</span>
     </div>`;
 
   const autoUpdateToggle = $('#settAutoUpdate');
@@ -3021,6 +3021,9 @@ function brandUserName() {
    here too (the photo URL itself never changes). */
 const LS_AVATAR = 'mm.userAvatar';
 var avatarFetchSeq = 0;
+/* The cache-busted (or data-URL) copy used while this session is online. The
+   plain URL is saved separately for the next offline launch. */
+var avatarLiveSrc = '';
 function gmailPhotoUrl(u) {
   if (!u) return '';
   if (typeof u.photoURL === 'string' && u.photoURL.trim()) return u.photoURL.trim();
@@ -3037,7 +3040,12 @@ function readAvatarCache() {
   return '';
 }
 function avatarSrc() {
-  return readAvatarCache() || gmailPhotoUrl(currentUser);
+  const cached = readAvatarCache();
+  const base = cached || gmailPhotoUrl(currentUser);
+  if (!base) return '';
+  /* Online show the copy just downloaded (so a picture changed at Google shows
+     immediately); offline the plain URL points at the image the WebView cached. */
+  return (navigator.onLine && avatarLiveSrc) ? avatarLiveSrc : base;
 }
 function saveAvatarCache(uid, src) {
   try { localStorage.setItem(LS_AVATAR, JSON.stringify({ uid: uid, src: src })); } catch (e) {}
@@ -3090,30 +3098,34 @@ async function refreshUserAvatar(user) {
   const fresh = (typeof auth !== 'undefined' && auth.currentUser) ? auth.currentUser : user;
   const uid = fresh.uid;
   const url = gmailPhotoUrl(fresh);
-  if (!url) { saveAvatarCache(uid, ''); updateAvatars(); return; }
-  /* Cache-bust the Google photo URL so a picture changed at Google replaces the
-     WebView's cached copy instead of keeping the old image. Google's image CDN
-     ignores the extra query parameter. */
+  if (!url) { avatarLiveSrc = ''; saveAvatarCache(uid, ''); updateAvatars(); return; }
+  /* Save the plain URL: it is what an offline launch can load from the WebView's
+     image cache. Prime that cache while we are online. */
+  saveAvatarCache(uid, url);
+  try { const pre = new Image(); pre.src = url; } catch (e) {}
+  /* Render a cache-busted copy for this session so a picture changed at Google
+     replaces the old one (Google's image CDN ignores the extra parameter). */
   const busted = url + (url.indexOf('?') === -1 ? '?' : '&') + 'cb=' + Date.now();
+  avatarLiveSrc = busted;
   const seq = ++avatarFetchSeq;
-  let src = busted;
+  updateAvatars();
   try {
     const res = await fetch(busted, { cache: 'no-store' });
     if (res.ok) {
       const blob = await res.blob();
       if (blob && blob.size > 0 && blob.size < 500000) {
-        src = await new Promise((ok, fail) => {
+        const dataUrl = await new Promise((ok, fail) => {
           const fr = new FileReader();
           fr.onload = () => ok(String(fr.result || ''));
           fr.onerror = fail;
           fr.readAsDataURL(blob);
         });
+        if (seq !== avatarFetchSeq || !currentUser || currentUser.uid !== uid) return;
+        avatarLiveSrc = dataUrl;
+        updateAvatars();
       }
     }
   } catch (e) { /* CORS or offline: the <img> still loads the URL directly */ }
-  if (seq !== avatarFetchSeq || !currentUser || currentUser.uid !== uid) return;
-  saveAvatarCache(uid, src || url);
-  updateAvatars();
 }
 function startBrandSub() {
   clearInterval(brandSubTimer);
