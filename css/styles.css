@@ -523,6 +523,16 @@ table.list.hist tr.hist-month-total td:first-child { text-align: left; padding-l
 .sett-item:active { opacity: .7; }
 .sett-item.danger { color: var(--danger); }
 .sett-chevron { opacity: .3; flex-shrink: 0; }
+/* "Update available" state of the Settings → More update row: purple icon
+   and a round ! badge before the chevron. */
+.sett-update-ico { opacity: .6; flex-shrink: 0; }
+.sett-update-badge {
+  display: none; width: 20px; height: 20px; border-radius: 50%; flex-shrink: 0;
+  align-items: center; justify-content: center;
+  background: #b39ddb; color: #fff; font-size: 13px; font-weight: 700; line-height: 1;
+}
+.sett-item.update-available .sett-update-ico { opacity: 1; color: #b39ddb; }
+.sett-item.update-available .sett-update-badge { display: flex; }
 
 /* ---------- auth screens ---------- */
 .auth-screen {

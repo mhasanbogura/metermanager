@@ -80,7 +80,7 @@ const I18N = {
     'settings.data': 'Meter data', 'settings.data.note': 'Your meters are stored only in this browser (localStorage) and are never sent to any server other than the official DESCO portal API.',
     'settings.clear': 'Remove all meters & reset', 'settings.cleared': 'All meter data cleared.',
     'settings.perm': 'Enable notifications', 'settings.perm.granted': 'Notifications enabled',
-    'settings.update': 'Check for Updates', 'settings.update.title': 'Update App', 'settings.update.new': 'A new version is available ({v})',
+    'settings.update': 'Check for Updates', 'settings.update.title': 'Update App', 'settings.update.available': 'Update available', 'settings.update.new': 'A new version is available ({v})',
     'settings.update.current': 'Current: {v} (build {b})', 'settings.update.download': 'Download & Install',
     'settings.update.no_new': 'You are using the latest version.', 'settings.update.downloading': 'Downloading update...',
     'settings.update.installed': 'Download complete. Tap Install on the system prompt to update.', 'settings.update.failed': 'Update failed: {e}',
@@ -192,7 +192,7 @@ const I18N = {
     'settings.language': 'ভাষা', 'settings.auto_update': 'স্বয়ংক্রিয় আপডেট', 'settings.low_threshold': 'কম ব্যালেন্স সীমা', 'settings.low_threshold_hint': 'ডিফল্ট সীমা (টাকায়)',
     'settings.share': 'শেয়ার অ্যাপ', 'settings.get_app': 'অ্যান্ড্রয়েড অ্যাপ নিন', 'settings.android_app_url': 'https://u2l.ai/MeterManager', 'settings.link_copied': 'লিংক কপি হয়েছে!', 'settings.import_export': 'মিটার ডেটা ইমপোর্ট/এক্সপোর্ট', 'settings.delete_all': 'সমস্ত মিটার মুছে ফেলুন',
     'settings.about': 'অ্যাপ সম্পর্কে', 'settings.contact': 'ডেভেলপারের সাথে যোগাযোগ করুন',
-    'settings.update': 'আপডেট দেখুন', 'settings.update.title': 'অ্যাপ আপডেট', 'settings.update.new': 'নতুন সংস্করণ পাওয়া গেছে ({v})',
+    'settings.update': 'আপডেট দেখুন', 'settings.update.title': 'অ্যাপ আপডেট', 'settings.update.available': 'আপডেট পাওয়া গেছে', 'settings.update.new': 'নতুন সংস্করণ পাওয়া গেছে ({v})',
     'settings.update.current': 'বর্তমান: {v} (বিল্ড {b})', 'settings.update.download': 'ডাউনলোড ও ইনস্টল',
     'settings.update.no_new': 'আপনি সর্বশেষ সংস্করণ ব্যবহার করছেন।', 'settings.update.downloading': 'আপডেট ডাউনলোড হচ্ছে...',
     'settings.update.checking': 'Google Drive-এ আপডেট খোঁজা হচ্ছে...', 'settings.update.android_only': 'আপডেট শুধু Android অ্যাপে পাওয়া যায়।',
@@ -2512,9 +2512,10 @@ function renderSettings() {
       <div class="sett-section-title">MORE</div>
       <div class="sett-section-card">
         ${hasNativeDriveScan() ? `
-        <div class="sett-item" id="btnUpdateApp" onclick="window.onForcedUpdateClick()">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="opacity:.6"><path d="M13.6 5h3.9A2.5 2.5 0 0 1 20 7.5v11A2.5 2.5 0 0 1 17.5 21h-11A2.5 2.5 0 0 1 4 18.5v-11A2.5 2.5 0 0 1 6.5 5h3.9"/><path d="M12 2.5V14.4"/><path d="M8.4 13.4 12 18.4l3.6-5z" fill="currentColor" stroke="none"/></svg>
-          <span style="flex:1">${esc(t('settings.update.title'))}</span>
+        <div class="sett-item${_updateRowAvailable() ? ' update-available' : ''}" id="btnUpdateApp" onclick="window.onForcedUpdateClick()">
+          <svg class="sett-update-ico" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13.6 5h3.9A2.5 2.5 0 0 1 20 7.5v11A2.5 2.5 0 0 1 17.5 21h-11A2.5 2.5 0 0 1 4 18.5v-11A2.5 2.5 0 0 1 6.5 5h3.9"/><path d="M12 2.5V14.4"/><path d="M8.4 13.4 12 18.4l3.6-5z" fill="currentColor" stroke="none"/></svg>
+          <span class="sett-update-label" style="flex:1">${esc(_updateRowAvailable() ? t('settings.update.available') : t('settings.update.title'))}</span>
+          <span class="sett-update-badge">!</span>
           <svg class="sett-chevron" width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M8.59 16.59L13.17 12 8.59 7.41 10 6l6 6-6 6z"/></svg>
         </div>` : ''}
         ${!hasNativeDriveScan() ? `
@@ -2542,7 +2543,7 @@ function renderSettings() {
     </div>
 
     <div style="text-align:center;margin-top:40px;padding:16px 0;border-top:1px solid var(--border)">
-      <span style="font-size:11px;color:var(--text-2);font-family:serif;letter-spacing:0.5px">Version ${'1.4.10'} (build ${'1073'})</span>
+      <span style="font-size:11px;color:var(--text-2);font-family:serif;letter-spacing:0.5px">Version ${'1.4.11'} (build ${'1076'})</span>
     </div>`;
 
   const autoUpdateToggle = $('#settAutoUpdate');
@@ -2942,14 +2943,20 @@ function startUpdateDownloadWithProgress(info, progressCb) {
   }
 }
 
+/* True while a newer build is known, so the Settings → More row can render
+   its "Update available" state (purple icon + ! badge) after a re-render. */
+function _updateRowAvailable() {
+  return !!(_updateInfo && _updateInfo.available);
+}
+
 function setUpdateButtonLabel(info) {
+  _updateInfo = info || null;
   var btn = document.getElementById('btnUpdateApp');
   if (!btn) return;
-  var span = btn.querySelector('span');
-  if (!span) return;
-  span.textContent = (info && info.available)
-    ? t('settings.update.new', { v: info.latestName || '' })
-    : t('settings.update.title');
+  var avail = _updateRowAvailable();
+  btn.classList.toggle('update-available', avail);
+  var span = btn.querySelector('.sett-update-label');
+  if (span) span.textContent = avail ? t('settings.update.available') : t('settings.update.title');
 }
 
 async function checkAppUpdate() {
