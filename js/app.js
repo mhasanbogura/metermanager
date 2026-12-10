@@ -3551,6 +3551,19 @@ async function boot() {
   let loginTimer = null;
   let signedInHint = null;
   try { signedInHint = localStorage.getItem(LS_SIGNED_IN); } catch (e) {}
+  /* Fast start: a device that already had a session and has cached meters
+     shows the home screen at once, instead of holding the splash until
+     Firebase restores the session. The auth callback below re-renders with
+     live account data, or shows the login screen if the session is gone. */
+  if (signedInHint === '1' && state.meters.length) {
+    applyLang();
+    showApp();
+    setHeaderHidden(false);
+    $('#view-home').style.display = '';
+    $('#view-settings').style.display = 'none';
+    renderHome();
+    hideSplash();
+  }
   auth.onAuthStateChanged(async (user) => {
     if (user) {
       authResolved = true;
