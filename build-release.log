@@ -1,4 +1,3 @@
-Starting a Gradle Daemon, 1 incompatible Daemon could not be reused, use --status for details
 > Task :app:preBuild UP-TO-DATE
 > Task :app:preDebugBuild UP-TO-DATE
 > Task :app:mergeDebugNativeDebugMetadata NO-SOURCE
@@ -35,34 +34,19 @@ Starting a Gradle Daemon, 1 incompatible Daemon could not be reused, use --statu
 > Task :app:updateVersionProperties
 
 > Task :app:updateWebVersion
-Updated web version to Version 1.4.12 (build 1079)
+Updated web version to Version 1.4.13 (build 1082)
 
 > Task :app:processDebugManifestForPackage
 > Task :app:processDebugResources
-
-> Task :app:compileDebugJavaWithJavac
-Java compiler version 21 has deprecated support for compiling with source/target version 8.
-Try one of the following options:
-    1. [Recommended] Use Java toolchain with a lower language version
-    2. Set a higher source/target version
-    3. Use a lower version of the JDK running the build (if you're not using Java toolchain)
-For more details on how to configure these settings, see https://developer.android.com/build/jdks.
-To suppress this warning, set android.javaCompile.suppressSourceTargetDeprecationWarning=true in gradle.properties.
-warning: [options] source value 8 is obsolete and will be removed in a future release
-warning: [options] target value 8 is obsolete and will be removed in a future release
-warning: [options] To suppress warnings about obsolete options, use -Xlint:-options.
-Note: C:\Projects\Meter Manager\app\src\main\java\com\mahmuduls\metermanager\MainActivity.java uses or overrides a deprecated API.
-Note: Recompile with -Xlint:deprecation for details.
-3 warnings
-
-> Task :app:dexBuilderDebug
-> Task :app:mergeProjectDexDebug
+> Task :app:compileDebugJavaWithJavac UP-TO-DATE
+> Task :app:dexBuilderDebug UP-TO-DATE
+> Task :app:mergeProjectDexDebug UP-TO-DATE
 > Task :app:packageDebug
 > Task :app:createDebugApkListingFileRedirect
 > Task :app:assembleDebug
 
 > Task :app:deployApk
-Deployed Meter Manager_com.mahmuduls.metermanager_v1.4.12_build_1079.apk to C:\Google Drive\mahmudulhasandhk70\App Store\Android
+Deployed Meter Manager_com.mahmuduls.metermanager_v1.4.13_build_1082.apk to C:\Google Drive\mahmudulhasandhk70\App Store\Android
 
 > Task :app:generateReleaseNotes
-Release notes generated for v1.4.12 build 1079: 1 item(s)
+Release notes generated for v1.4.13 build 1082: 3 item(s)
