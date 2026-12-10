@@ -50,3 +50,41 @@ Deployed Meter Manager_com.mahmuduls.metermanager_v1.4.16_build_1091.apk to C:\G
 
 > Task :app:generateReleaseNotes
 Release notes generated for v1.4.16 build 1091: 3 item(s)
+
+> Task :app:uploadToGitHub
+warning: in the working copy of 'RELEASE_NOTES.md', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'index.html', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'service-worker.js', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'release-notes/v1.4.16.md', LF will be replaced by CRLF the next time Git touches it
+[main 6e70492] Meter Manager v1.4.16 (build 1091)
+ 7 files changed, 24 insertions(+), 12 deletions(-)
+ delete mode 100644 final-state.png
+ create mode 100644 release-notes/v1.4.16.md
+To https://github.com/mhasanbogura/metermanager.git
+   8dbe131..6e70492  main -> main
+GitHub: pushed (v1.4.16 build 1091)
+error: tag 'v1.4.16' not found.
+To https://github.com/mhasanbogura/metermanager.git
+ - [deleted]         v1.4.16
+To https://github.com/mhasanbogura/metermanager.git
+ * [new tag]         v1.4.16 -> v1.4.16
+GitHub: tagged v1.4.16
+release not found
+GitHub: release notes
+## Improvements
+
+- Offline support: 1 line added, 1 line removed
+- Pages: 3 lines added, 3 lines removed
+- Web app: 8 lines added, 1 line removed
+https://github.com/mhasanbogura/metermanager/releases/tag/v1.4.16
+GitHub: released v1.4.16 with MeterManager.apk
+[Incubating] Problems report is available at: file:///C:/Projects/Meter%20Manager/build/reports/problems/problems-report.html
+
+Deprecated Gradle features were used in this build, making it incompatible with Gradle 9.0.
+
+You can use '--warning-mode all' to show the individual deprecation warnings and determine if they come from your own scripts or plugins.
+
+For more on this, please refer to https://docs.gradle.org/8.11.1/userguide/command_line_interface.html#sec:command_line_warnings in the Gradle documentation.
+
+BUILD SUCCESSFUL in 28s
+37 actionable tasks: 12 executed, 25 up-to-date

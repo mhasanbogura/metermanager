@@ -688,6 +688,9 @@ async function probeSystemType(accountNo, meterNo) {
 function balanceOf(meter) {
   if (state && state.updatingForUpdate) return null;
   if (meter.loading) return null;
+  /* First refresh still running: the card shows one neutral "--" loading state,
+     never a cached value with its old colour/error behind it. */
+  if (state && state.starting) return null;
   return meter.balance !== null && meter.balance !== undefined ? Number(meter.balance) : null;
 }
 function lowBalance(meter) { const b = balanceOf(meter); const th = (typeof isSharedView !== 'undefined' && isSharedView && currentView === 'meter') ? 0 : (meter.lowThreshold ?? state.settings.alertThreshold ?? LOW_BALANCE); return b !== null && b < th; }
@@ -863,8 +866,11 @@ async function refreshAllMeters(opts = {}) {
   }
   /* Persist refreshed balances/info so the web can load them from the
      database with the same account. */
+  /* On the very first refresh (state.starting) boot() clears the flag and
+     renders the values itself, so skip a render that would briefly show
+     "Updating…" gone but balances still "--". */
   saveMeters();
-  renderHome();
+  if (!state.starting) renderHome();
 }
 
 /* ================= dialogs ================= */
@@ -2050,7 +2056,7 @@ function renderHome() {
      const b = balanceOf(m);
      const low = lowBalance(m);
      const errShort = m.err ? (m.err.length > 30 ? m.err.slice(0, 29) + '…' : m.err) : '';
-     const badge = m.loading ? `<span class="mc-badge ok">${esc(t('home.refreshing'))}</span>`
+     const badge = (state.starting || m.loading) ? `<span class="mc-badge ok">${esc(t('home.refreshing'))}</span>`
        : m.err ? `<span class="mc-badge err" title="${esc(m.err)}">${esc(errShort)}</span>`
        : m.stale ? `<span class="mc-badge" style="background:rgba(255,196,0,.14);color:#ffc400">${esc(t('home.stale'))}</span>`
        : ``;
@@ -2572,7 +2578,7 @@ function renderSettings() {
     </div>
 
     <div style="text-align:center;margin-top:40px;padding:16px 0;border-top:1px solid var(--border)">
-      <span style="font-size:11px;color:var(--text-2);font-family:serif;letter-spacing:0.5px">Version ${'1.4.16'} (build ${'1091'})</span>
+      <span style="font-size:11px;color:var(--text-2);font-family:serif;letter-spacing:0.5px">Version ${'1.4.17'} (build ${'1094'})</span>
     </div>`;
 
   const autoUpdateToggle = $('#settAutoUpdate');
@@ -2964,7 +2970,10 @@ function setUpdateButtonLabel(info) {
 }
 
 async function checkAppUpdate() {
-  loadState();
+  /* Never re-read localStorage here: loadState() swaps state.meters for the
+     copies saved last session (old loading flags and stored error badges),
+     which made the cards flash a blank/error state while the first refresh
+     was still running. In-memory settings are already current. */
   /* Settings → Auto Update off: never nag on its own. Update App in Settings
      still checks on demand (window.onForcedUpdateClick). */
   if (state.settings.autoUpdate === false) { state.updatingForUpdate = false; return; }
@@ -2994,7 +3003,6 @@ async function checkAppUpdate() {
 }
 
 window.onForcedUpdateClick = async function() {
-  loadState();
   if (!hasNativeDriveScan()) {
     toast(t('settings.update.android_only'), true);
     return;
