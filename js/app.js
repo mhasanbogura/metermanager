@@ -2491,12 +2491,12 @@ function renderSettings() {
         <div class="row" style="justify-content:space-between;gap:12px;border-bottom:0">
           <div style="display:flex;align-items:center;gap:12px;flex:1">
             <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" style="opacity:.6"><path d="M1 21h22L12 2 1 21zm12-3h-2v-2h2v2zm0-4h-2v-4h2v4z"/></svg>
-            <div>
-              <div>${esc(t('settings.low_threshold'))}</div>
+            <div style="min-width:0">
+              <div class="sett-threshold-label">${esc(t('settings.low_threshold'))}</div>
               <div class="hint" style="margin:0">${esc(t('settings.low_threshold_hint'))}</div>
             </div>
           </div>
-          <input type="number" id="settThreshold" value="${threshold}" min="0" max="99999" step="50" inputmode="numeric" style="width:80px;text-align:right">
+          <input type="number" id="settThreshold" class="sett-threshold-input" value="${threshold}" min="0" max="99999" step="50" inputmode="numeric" style="text-align:right">
         </div>
 
       </div>
@@ -2575,7 +2575,7 @@ function renderSettings() {
     </div>
 
     <div style="text-align:center;margin-top:40px;padding:16px 0;border-top:1px solid var(--border)">
-      <span style="font-size:11px;color:var(--text-2);font-family:serif;letter-spacing:0.5px">Version ${'1.4.20'} (build ${'1103'})</span>
+      <span style="font-size:11px;color:var(--text-2);font-family:serif;letter-spacing:0.5px">Version ${'1.4.21'} (build ${'1106'})</span>
     </div>`;
 
   const autoUpdateToggle = $('#settAutoUpdate');

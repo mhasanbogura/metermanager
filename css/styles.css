@@ -207,9 +207,13 @@ input, select { font-family: inherit; }
 .row input[type="checkbox"] { width: 20px; height: 20px; accent-color: var(--primary); }
 .row input[type="number"], .row select, input[type="text"] {
   background: var(--surface-2); color: var(--text);
-  border: 1px solid var(--border); border-radius: 9px; padding: 8px 10px; font-size: 14px;
+  border: 1px solid var(--card-border); border-radius: 9px; padding: 8px 10px; font-size: 14px;
   min-width: 110px;
 }
+/* Low balance threshold row: the label must stay on one line, so the field is
+   narrower and the text never wraps. */
+.row .sett-threshold-label { white-space: nowrap; }
+.row input[type="number"].sett-threshold-input { width: 72px; min-width: 0; padding: 8px 6px; }
 input[type="text"].wide { width: 100%; min-width: 0; margin-top: 8px; }
 
 /* ---------- buttons ---------- */
@@ -389,7 +393,7 @@ table.list.hist tr.hist-month-total td:first-child { text-align: left; padding-l
 .dialog label { display: block; font-size: 13px; color: var(--text-2); margin: 10px 0 5px; }
 .dialog input[type="text"], .dialog input[type="password"], .dialog input[type="number"], .dialog select {
   width: 100%; background: var(--surface-2); color: var(--text);
-  border: 1px solid var(--border); border-radius: 10px; padding: 11px 12px; font-size: 15px;
+  border: 1px solid var(--card-border); border-radius: 10px; padding: 11px 12px; font-size: 15px;
 }
 .dialog-actions { display: flex; gap: 8px; margin-top: 22px; justify-content: flex-end; }
 .dialog-actions .btn {

@@ -4,7 +4,7 @@
    background so the NEXT launch gets it. A URL with no cached copy goes to the
    network (first install, or an asset added after this worker was built).
    Cross-origin requests (fonts, analytics, portal APIs) are left alone. */
-const CACHE = 'metermanager-v44';
+const CACHE = 'metermanager-v45';
 const ASSETS = [
   './',
   './index.html',
