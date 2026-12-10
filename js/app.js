@@ -517,10 +517,14 @@ function mockResponse(path) {
   if (path.includes('min/recharge')) return { code: 200, desc: 'OK', data: 200 };
   return { code: 200, desc: 'OK', data: null };
 }
+/* Set while the user asks for a hard refresh, so every API call carries a
+   cache-busting value and no proxy or portal cache can answer with old data. */
+let _forceFresh = 0;
 async function apiGet(url, params, timeoutMs = 25000) {
   if (isDemo()) return mockResponse(url);
   const u = new URL(url);
   if (params) for (const k in params) if (params[k] !== undefined && params[k] !== null && params[k] !== '') u.searchParams.set(k, params[k]);
+  if (_forceFresh) u.searchParams.set('_t', _forceFresh);
 
   /* The DESCO portal API rejects every cross-origin browser request (CORS), so
      inside the app the call is routed through the native bridge, which sends
@@ -835,19 +839,25 @@ async function refreshAllMeters(opts = {}) {
     renderHome();
     return;
   }
+  /* Hard refresh: every request bypasses cached responses. */
+  if (opts.hard) _forceFresh = Date.now();
   state.meters.forEach(m => { m.loading = true; m.err = null; });
   renderHome();
-  await Promise.all(state.meters.map(async (m) => {
-    try {
-      await refreshMeter(m, { silent: true, tries: opts.tries ?? 2 });
-    } catch (e) {
-      /* Keep the last synced values when a refresh fails. */
-      if (m.balance != null) { m.stale = true; m.err = null; }
-      else { m.err = e.message || 'Error'; m.balance = null; }
-    } finally {
-      m.loading = false;
-    }
-  }));
+  try {
+    await Promise.all(state.meters.map(async (m) => {
+      try {
+        await refreshMeter(m, { silent: true, tries: opts.tries ?? 2 });
+      } catch (e) {
+        /* Keep the last synced values when a refresh fails. */
+        if (m.balance != null) { m.stale = true; m.err = null; }
+        else { m.err = e.message || 'Error'; m.balance = null; }
+      } finally {
+        m.loading = false;
+      }
+    }));
+  } finally {
+    if (opts.hard) _forceFresh = 0;
+  }
   /* Persist refreshed balances/info so the web can load them from the
      database with the same account. */
   saveMeters();
@@ -856,6 +866,7 @@ async function refreshAllMeters(opts = {}) {
 
 /* ================= dialogs ================= */
 function openDialog(title, bodyHtml, actions = [], canClose = true) {
+  $('#dlg').classList.remove('dlg-update');
   $('#dlgTitle').textContent = title;
   $('#dlgBody').innerHTML = bodyHtml;
   $('#dlgActions').innerHTML = actions.map(a => {
@@ -1193,7 +1204,8 @@ async function nescoQuery(custNo) {
   const base = await findNescoBase();
   if (!base) return { ok: false, error: 'run node server.js' };
   try {
-    const res = await fetch(`${base}?cust=${encodeURIComponent(custNo)}`);
+    const buster = _forceFresh ? `&_t=${_forceFresh}` : '';
+    const res = await fetch(`${base}?cust=${encodeURIComponent(custNo)}${buster}`, { cache: 'no-store' });
     return await res.json();
   } catch { return { ok: false, error: 'run node server.js' }; }
 }
@@ -2364,7 +2376,16 @@ function initUi() {
   $('#btnRefreshAll').onclick = async () => {
     const el = $('#refreshIcon'); el.parentElement.classList.add('spinning');
     refreshUserAvatar(currentUser);
-    await refreshAllMeters({ tries: 3 });
+    /* Hard refresh: bypass every cache. The avatar is re-read without a cache
+       (above), the API calls get a fresh cache-buster, and the service worker
+       checks for a new app shell in the background. */
+    try {
+      if ('serviceWorker' in navigator && navigator.serviceWorker.getRegistration) {
+        const reg = await navigator.serviceWorker.getRegistration();
+        if (reg) reg.update().catch(() => {});
+      }
+    } catch (e) {}
+    await refreshAllMeters({ tries: 3, hard: true });
     saveMeters();
     el.parentElement.classList.remove('spinning');
     if (currentView === 'home') renderHome();
@@ -2866,12 +2887,14 @@ function showForcedUpdatePopup(info) {
   state.updatingForUpdate = true;
   try { renderHome(); } catch (e) {}
   _updateInfo = info;
-  
-  // Use custom dialog
+
+  /* Same markup, size and style as the Mess Manager forced update dialog:
+     small icon, "Update Available" line, version line, one blue Update
+     button across the card. */
   openDialog(
     '',
-    `<div style="text-align:center; padding: 2px 0;">
-       <img src="icons/icon-512.png" style="width: 36px; height: 36px; margin: 0 auto 2px auto; display: block;">
+    `<div class="body-text" style="text-align:center; padding: 0;">
+       <img src="icons/icon-512.png" alt="" class="dlg-update-icon">
        <p class="body-text" style="margin: 0; font-size: 15px; font-weight: bold;">Update Available</p>
        <p class="body-text" style="margin: 2px 0 2px 0; font-size: 12.5px; color: #64748b;">A new version (${esc(info.latestName || '')}) is available.</p>
      </div>`,
@@ -2880,43 +2903,16 @@ function showForcedUpdatePopup(info) {
       label: 'Update',
       cls: 'primary',
       fn: function(btn) {
-        // Change button to show progress
-        btn.style.width = '90%';
-        btn.style.margin = '2px auto 2px auto';
-        btn.style.padding = '8px';
-        btn.style.borderRadius = '12px';
-        btn.style.backgroundColor = '#2563eb';
-        btn.style.color = '#ffffff';
-        btn.style.border = 'none';
         btn.textContent = 'Downloading... 0%';
-        
-        // Start download and pass a progress callback
+        /* Start download and pass a progress callback */
         startUpdateDownloadWithProgress(info, (percent) => {
-          if (percent < 100) {
-            btn.textContent = 'Downloading... ' + percent + '%';
-          } else {
-            btn.textContent = 'Installing...';
-          }
+          btn.textContent = percent < 100 ? 'Downloading... ' + percent + '%' : 'Installing...';
         });
       }
     }],
     false
   );
-  
-  // Force button to be full width in CSS
-  setTimeout(() => {
-    const btn = $('#dlgActions .primary-action');
-    if (btn) {
-      btn.style.width = '90%';
-      btn.style.display = 'block';
-      btn.style.margin = '0 auto 2px auto';
-      btn.style.padding = '8px';
-      btn.style.borderRadius = '12px';
-      btn.style.backgroundColor = '#2563eb';
-      btn.style.color = '#ffffff';
-      btn.style.border = 'none';
-    }
-  }, 50);
+  $('#dlg').classList.add('dlg-update');
 
   // Disable background click for forced update
   $('#dlg').onclick = e => { if (e.target === $('#dlg')) return; };
@@ -3523,6 +3519,9 @@ function dailyCacheCleanup() {
 }
 async function boot() {
   loadState();
+  /* Theme first: painting the first frame with the saved theme avoids a flash
+     and a full repaint right after start. */
+  applyTheme();
   
   /* Initial load: Set m.loading = true
      to show "--" and "Updating..." (Step 1/3) */
@@ -3542,7 +3541,6 @@ async function boot() {
     }
   } catch (e) {}
   dailyCacheCleanup();
-  applyTheme();
   initUi();
   initAuth();
   registerSw();
@@ -3582,8 +3580,8 @@ async function boot() {
       /* First null may fire before the saved session restores — wait briefly
          (keep splash) instead of flashing the login screen on every refresh. */
       if (loginTimer) clearTimeout(loginTimer);
-      /* 1s: long enough for a restored session to arrive from IndexedDB, short
-         enough that a cold start never sits on the splash for 2+ extra seconds.
+      /* 400ms: enough for a restored session to arrive from IndexedDB, and a
+         cold start no longer sits on the splash for an extra second.
          A device already known to be signed out has nothing to restore, so it
          skips the pause entirely and opens straight away. */
       loginTimer = setTimeout(async () => {
@@ -3595,7 +3593,7 @@ async function boot() {
         hideSplash();
         try { if (!(await openSharedMeter())) showAuthScreen('auth-screen'); }
         catch (e) { showAuthScreen('auth-screen'); }
-      }, signedInHint === '0' ? 0 : 1000);
+      }, signedInHint === '0' ? 0 : 400);
     }
   });
   if (window.NescoBridge && typeof window.NescoBridge.getPendingGoogleToken === 'function') {
@@ -3610,8 +3608,9 @@ async function boot() {
     }
   }
   try { await db.enablePersistence({ synchronizeTabs: true }); } catch {}
-  /* Check if a newer APK is available (sets up the Update App button if so). */
-  checkAppUpdate();
+  /* Check for a newer APK only after the first frame is on screen, so the
+     native drive scan does not compete with the start-up work. */
+  requestAnimationFrame(() => setTimeout(checkAppUpdate, 0));
 }
 document.addEventListener('DOMContentLoaded', boot);
 

@@ -23,6 +23,8 @@
   --card-border: #c7d0de;
   --shadow: 0 1px 3px rgba(20, 24, 31, .08), 0 4px 14px rgba(20, 24, 31, .06);
   --shadow-lg: 0 8px 30px rgba(20, 24, 31, .18);
+  /* 1px frame around app icons and avatars */
+  --icon-border: #4b5563;
   --radius: 14px;
   --topbar-h: 60px;
   /* portal-style usage chart tokens */
@@ -49,6 +51,7 @@
   --shadow-lg: 0 8px 30px rgba(0,0,0,.5);
   --series-1: #4a8ae8;
   --chart-grid: #262d3a;
+  --icon-border: #9aa4b5;
 }
 [data-theme="oled"] {
   --bg: #000000;
@@ -64,6 +67,7 @@
   --shadow-lg: 0 8px 30px rgba(0,0,0,.7);
   --series-1: #4a8ae8;
   --chart-grid: #202020;
+  --icon-border: #d1d5db;
 }
 [data-theme="dark"] .btn.secondary:active, [data-theme="dark"] .btn.secondary.pressed { background: #1a2030; }
 * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -102,6 +106,10 @@ input, select { font-family: inherit; }
 }
 .brand { display: flex; align-items: center; gap: 10px; flex: 1; min-width: 0; }
 .brand-logo { width: 34px; height: 34px; border-radius: 9px; object-fit: cover; }
+/* Every app icon and avatar carries a 1px frame: dark gray in light mode,
+   light gray in dark and OLED mode. */
+.brand-logo, .brand-avatar, .sett-avatar, .hero-logo, .about-logo,
+.auth-logo, .auth-logo-sm, .splash-screen img { border: 1px solid var(--icon-border); }
 .brand-text strong { display: block; font-size: 16px; line-height: 1.2; }
 .brand-text small { opacity: .85; font-size: 11px; }
 .icon-btn {
@@ -116,6 +124,10 @@ input, select { font-family: inherit; }
   background: transparent; color: #e8ebf1;
 }
 .icon-btn:hover { background: rgba(128,128,128,.18); }
+/* The home refresh button stays flat: no background on hover, focus or tap. */
+#btnRefreshAll, #btnRefreshAll:hover, #btnRefreshAll:focus, #btnRefreshAll:active {
+  background: transparent; -webkit-tap-highlight-color: transparent; outline: none;
+}
 .icon-btn.spinning svg { animation: spin 1s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
 
@@ -384,6 +396,23 @@ table.list.hist tr.hist-month-total td:first-child { text-align: left; padding-l
   color: var(--danger);
   background: color-mix(in srgb, var(--danger) 12%, transparent);
   border-color: color-mix(in srgb, var(--danger) 40%, transparent);
+}
+/* Forced update dialog: same size and style as the Mess Manager dialog. */
+#dlg.dlg-update { padding: 14px; padding-bottom: calc(14px + env(safe-area-inset-bottom, 0px)); }
+#dlg.dlg-update .dialog {
+  padding: 16px 14px 14px; max-width: 340px; border-radius: 18px;
+  border: 1px solid var(--card-border);
+}
+#dlg.dlg-update #dlgTitle:empty { display: none; }
+#dlg.dlg-update #dlgActions { margin-top: 14px; }
+#dlg.dlg-update #dlgActions .btn {
+  flex: 1; width: 100%; padding: 10px 14px; border-radius: 12px;
+  background: #2563eb; color: #fff; border: 0; font-weight: 600;
+}
+#dlg.dlg-update #dlgActions .btn:active { background: #1e40af; }
+#dlg.dlg-update .dlg-update-icon {
+  width: 34px; height: 34px; border-radius: 8px; margin: 0 auto 4px; display: block;
+  border: 1px solid var(--icon-border);
 }
 .about-logo { width: 88px; height: 88px; border-radius: 22px; box-shadow: var(--shadow-lg); margin-bottom: 8px; }
 .banner {
