@@ -2572,7 +2572,7 @@ function renderSettings() {
     </div>
 
     <div style="text-align:center;margin-top:40px;padding:16px 0;border-top:1px solid var(--border)">
-      <span style="font-size:11px;color:var(--text-2);font-family:serif;letter-spacing:0.5px">Version ${'1.4.14'} (build ${'1085'})</span>
+      <span style="font-size:11px;color:var(--text-2);font-family:serif;letter-spacing:0.5px">Version ${'1.4.15'} (build ${'1088'})</span>
     </div>`;
 
   const autoUpdateToggle = $('#settAutoUpdate');
@@ -3601,6 +3601,9 @@ async function boot() {
       openSharedMeter();
       refreshAllMeters().then(() => { state.starting = false; renderHome(); })
         .catch(() => { state.starting = false; renderHome(); });
+      /* Safety cap: a slow portal lookup must not keep the cards blank for
+         long. After 8s the saved values show, and the update continues. */
+      setTimeout(() => { if (state.starting) { state.starting = false; renderHome(); } }, 8000);
       scheduleAlerts();
       scheduleAutoRefresh();
     } else if (authResolved) {
