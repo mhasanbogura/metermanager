@@ -25,6 +25,9 @@
   --shadow-lg: 0 8px 30px rgba(20, 24, 31, .18);
   /* 1px frame around app icons and avatars */
   --icon-border: #4b5563;
+  /* Top-bar / page-head icon buttons: light gray tile, darker gray on press */
+  --icon-btn-bg: #e6eaf1;
+  --icon-btn-active: #ccd3de;
   --radius: 14px;
   --topbar-h: 60px;
   /* portal-style usage chart tokens */
@@ -52,6 +55,8 @@
   --series-1: #4a8ae8;
   --chart-grid: #262d3a;
   --icon-border: #9aa4b5;
+  --icon-btn-bg: #232a38;
+  --icon-btn-active: #3b4659;
 }
 [data-theme="oled"] {
   --bg: #000000;
@@ -68,6 +73,8 @@
   --series-1: #4a8ae8;
   --chart-grid: #202020;
   --icon-border: #d1d5db;
+  --icon-btn-bg: #232323;
+  --icon-btn-active: #43484f;
 }
 [data-theme="dark"] .btn.secondary:active, [data-theme="dark"] .btn.secondary.pressed { background: #1a2030; }
 * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -113,21 +120,25 @@ input, select { font-family: inherit; }
 .brand-text strong { display: block; font-size: 16px; line-height: 1.2; }
 .brand-text small { opacity: .85; font-size: 11px; }
 .icon-btn {
-  background: transparent; border: 0; border-radius: 10px;
+  background: var(--icon-btn-bg, transparent); border: 0; border-radius: 10px;
   width: 40px; height: 40px; display: flex; align-items: center; justify-content: center;
   color: #14181f; cursor: pointer; flex-shrink: 0;
+  transition: background .15s ease;
+  -webkit-tap-highlight-color: transparent;
 }
 [data-theme="dark"] .icon-btn {
-  background: transparent; color: #e8ebf1;
+  color: #e8ebf1;
 }
 [data-theme="oled"] .icon-btn {
-  background: transparent; color: #e8ebf1;
+  color: #e8ebf1;
 }
-.icon-btn:hover { background: rgba(128,128,128,.18); }
-/* The home refresh button stays flat: no background on hover, focus or tap. */
-#btnRefreshAll, #btnRefreshAll:hover, #btnRefreshAll:focus, #btnRefreshAll:active {
-  background: transparent; -webkit-tap-highlight-color: transparent; outline: none;
+@media (hover: hover) {
+  .icon-btn:hover { background: var(--icon-btn-active, rgba(128,128,128,.18)); }
 }
+/* Pressed / tapped: the tile flips to the opposite gray of the theme. */
+.icon-btn:active, .icon-btn.pressed { background: var(--icon-btn-active, rgba(128,128,128,.18)); }
+/* Keep the home refresh button flat apart from the tile itself. */
+#btnRefreshAll, #btnRefreshAll:focus { outline: none; }
 .icon-btn.spinning svg { animation: spin 1s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
 
@@ -162,7 +173,7 @@ input, select { font-family: inherit; }
 /* ---------- views / pages ---------- */
 .view { padding-bottom: 40px; min-height: calc(100vh - var(--topbar-h)); }
 .page-head { display: flex; align-items: center; gap: 10px; padding: 14px 16px 6px; }
-.page-head .icon-btn { background: var(--surface-2); color: var(--text); }
+.page-head .icon-btn { color: var(--text); }
 .page-head h2 { font-size: 19px; }
 .page-body { padding: 12px 16px; display: flex; flex-direction: column; gap: 14px; max-width: none; margin: 0 auto; }
 .page-body.center { align-items: center; text-align: center; }
