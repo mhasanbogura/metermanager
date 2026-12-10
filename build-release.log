@@ -19,6 +19,7 @@
 > Task :app:generateDebugAssets UP-TO-DATE
 > Task :app:mergeDebugAssets UP-TO-DATE
 > Task :app:compressDebugAssets UP-TO-DATE
+> Task :app:processDebugManifestForPackage
 > Task :app:processDebugJavaRes NO-SOURCE
 > Task :app:mergeDebugJavaResource UP-TO-DATE
 > Task :app:checkDebugDuplicateClasses UP-TO-DATE
@@ -34,9 +35,8 @@
 > Task :app:updateVersionProperties
 
 > Task :app:updateWebVersion
-Updated web version to Version 1.4.15 (build 1088)
+Updated web version to Version 1.4.16 (build 1091)
 
-> Task :app:processDebugManifestForPackage
 > Task :app:processDebugResources
 > Task :app:compileDebugJavaWithJavac UP-TO-DATE
 > Task :app:dexBuilderDebug UP-TO-DATE
@@ -46,7 +46,7 @@ Updated web version to Version 1.4.15 (build 1088)
 > Task :app:assembleDebug
 
 > Task :app:deployApk
-Deployed Meter Manager_com.mahmuduls.metermanager_v1.4.15_build_1088.apk to C:\Google Drive\mahmudulhasandhk70\App Store\Android
+Deployed Meter Manager_com.mahmuduls.metermanager_v1.4.16_build_1091.apk to C:\Google Drive\mahmudulhasandhk70\App Store\Android
 
 > Task :app:generateReleaseNotes
-Release notes generated for v1.4.15 build 1088: 3 item(s)
+Release notes generated for v1.4.16 build 1091: 3 item(s)

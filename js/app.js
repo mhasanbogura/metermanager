@@ -2572,7 +2572,7 @@ function renderSettings() {
     </div>
 
     <div style="text-align:center;margin-top:40px;padding:16px 0;border-top:1px solid var(--border)">
-      <span style="font-size:11px;color:var(--text-2);font-family:serif;letter-spacing:0.5px">Version ${'1.4.15'} (build ${'1088'})</span>
+      <span style="font-size:11px;color:var(--text-2);font-family:serif;letter-spacing:0.5px">Version ${'1.4.16'} (build ${'1091'})</span>
     </div>`;
 
   const autoUpdateToggle = $('#settAutoUpdate');
@@ -3579,6 +3579,7 @@ async function boot() {
     renderHome();
     hideSplash();
   }
+  let accountStarted = false;
   auth.onAuthStateChanged(async (user) => {
     if (user) {
       authResolved = true;
@@ -3586,6 +3587,11 @@ async function boot() {
       if (loginTimer) { clearTimeout(loginTimer); loginTimer = null; }
       currentUser = user;
       refreshUserAvatar(user);
+      /* Firebase can repeat this callback (token restore, token refresh).
+         Run the cloud load and the first refresh only once, so the cards
+         keep one loading state instead of starting a second one. */
+      if (accountStarted) { renderHome(); return; }
+      accountStarted = true;
       showApp();
       applyLang();
       showView('home');
@@ -3608,6 +3614,7 @@ async function boot() {
       scheduleAutoRefresh();
     } else if (authResolved) {
       currentUser = null;
+      accountStarted = false;
       state.starting = false;
       hideSplash();
       try { if (!(await openSharedMeter())) showAuthScreen('auth-screen'); }
