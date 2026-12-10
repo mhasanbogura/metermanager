@@ -687,10 +687,10 @@ async function probeSystemType(accountNo, meterNo) {
 }
 function balanceOf(meter) {
   if (state && state.updatingForUpdate) return null;
-  if (meter.loading) return null;
-  /* First refresh still running: the card shows one neutral "--" loading state,
-     never a cached value with its old colour/error behind it. */
-  if (state && state.starting) return null;
+  /* During the first load keep the saved balance on screen (the badge says it
+     is being updated); only a card that never had a value shows the dash.
+     Other refreshes keep their old behaviour. */
+  if (meter.loading && !(state && state.starting)) return null;
   return meter.balance !== null && meter.balance !== undefined ? Number(meter.balance) : null;
 }
 function lowBalance(meter) { const b = balanceOf(meter); const th = (typeof isSharedView !== 'undefined' && isSharedView && currentView === 'meter') ? 0 : (meter.lowThreshold ?? state.settings.alertThreshold ?? LOW_BALANCE); return b !== null && b < th; }
@@ -2062,7 +2062,7 @@ function renderHome() {
        : ``;
      /* While a refresh runs, keep the value already on screen and only show
         the badge, so the card never flashes back to "--". */
-     const avg = (state.starting || m.avgDailyCost == null) ? `--` : `<span class="mc-avg">${esc(t('home.avg_day', { v: fmtBdt(m.avgDailyCost) }))}</span>`;
+     const avg = (state.updatingForUpdate || m.avgDailyCost == null) ? `--` : `<span class="mc-avg">${esc(t('home.avg_day', { v: fmtBdt(m.avgDailyCost) }))}</span>`;
      return `<div class="meter-card" draggable="true" data-id="${m.id}" onclick="window.ppOpen('${m.id}')">
            <div class="mc-top">
              <span class="mc-provider">${m.provider === 'nesco' ? 'NESCO' : 'DESCO' + (m.sys === 'unified' ? ' · Unified' : '')}</span>
@@ -2073,8 +2073,8 @@ function renderHome() {
              </div>
            </div>
        <div class="mc-number">${esc(m.nickname || m.info?.customerName || m.info?.name || '')}${(m.nickname || m.info?.customerName || m.info?.name) ? '<br>' : ''}${esc(m.accountNo || m.meterNo || m.consumerNo)}</div>
-        <div class="mc-balance ${b !== null ? (low ? 'low' : 'ok') : ''}">${(state.updatingForUpdate || state.starting || (m.err && b === null)) ? '--' : (b === null ? '––' : fmtBdt(b))}${low ? ' <span style="font-size:12px;font-weight:700;color:var(--bal-low)">' + esc(t('home.low')) + '</span>' : ''}</div>
-       <div class="mc-sub"><span>${avg}</span><span>${state.starting ? esc(t('home.last_updated', { t: '--' })) : (m.readingTime ? esc(t('home.last_updated', { t: timeAgo(new Date(m.readingTime).getTime()) })) : (m.updatedAt ? esc(t('home.last_updated', { t: timeAgo(m.updatedAt) })) : esc(t('home.updated_never'))))}</span>${badge}</div>
+        <div class="mc-balance ${b !== null ? (low ? 'low' : 'ok') : ''}">${state.updatingForUpdate ? '--' : (b !== null ? fmtBdt(b) : (state.starting || m.err ? '--' : '––'))}${low ? ' <span style="font-size:12px;font-weight:700;color:var(--bal-low)">' + esc(t('home.low')) + '</span>' : ''}</div>
+       <div class="mc-sub"><span>${avg}</span><span>${state.updatingForUpdate ? esc(t('home.last_updated', { t: '--' })) : (m.readingTime ? esc(t('home.last_updated', { t: timeAgo(new Date(m.readingTime).getTime()) })) : (m.updatedAt ? esc(t('home.last_updated', { t: timeAgo(m.updatedAt) })) : esc(t('home.updated_never'))))}</span>${badge}</div>
      </div>`;
   }).join('');
   c.innerHTML = demoBanner + `
@@ -2578,7 +2578,7 @@ function renderSettings() {
     </div>
 
     <div style="text-align:center;margin-top:40px;padding:16px 0;border-top:1px solid var(--border)">
-      <span style="font-size:11px;color:var(--text-2);font-family:serif;letter-spacing:0.5px">Version ${'1.4.17'} (build ${'1094'})</span>
+      <span style="font-size:11px;color:var(--text-2);font-family:serif;letter-spacing:0.5px">Version ${'1.4.18'} (build ${'1097'})</span>
     </div>`;
 
   const autoUpdateToggle = $('#settAutoUpdate');
@@ -3434,8 +3434,40 @@ async function loadFromCloud() {
     const cloudMeters = snap.val();
     console.log('Cloud load', currentUser.uid, '->', Array.isArray(cloudMeters) ? cloudMeters.length : (cloudMeters ? Object.keys(cloudMeters).length : 0), 'meter(s)');
     if (cloudMeters && Array.isArray(cloudMeters) && cloudMeters.length > 0) {
-      state.meters = cloudMeters;
+      /* Merge, never replace: the first refresh may already be running on the
+         objects in memory, and swapping in a new array would discard the
+         values it just fetched (and repaint the older saved copy). */
+      const keyOf = m => m.provider + '|' + (m.provider === 'nesco'
+        ? (m.consumerNo || '') : (m.accountNo || m.meterNo || m.accountId || ''));
+      const liveById = new Map(state.meters.map(m => [m.id, m]));
+      const liveByKey = new Map(state.meters.map(m => [keyOf(m), m]));
+      const covered = new Set();
+      const merged = [];
+      const added = [];
+      cloudMeters.forEach(cm => {
+        if (!cm) return;
+        if (!cm.id) { merged.push(cm); return; }
+        const live = liveById.get(cm.id) || liveByKey.get(keyOf(cm));
+        if (live) {
+          merged.push(live);
+          covered.add(live);
+        } else {
+          merged.push(cm);
+          added.push(cm);
+        }
+      });
+      /* Keep meters this device has but the cloud copy doesn't yet. */
+      state.meters.forEach(m => { if (!covered.has(m)) merged.push(m); });
+      state.meters = merged;
       saveMeters();
+      /* Meters only the cloud had (added on another device) need live values. */
+      if (added.length) {
+        added.forEach(m => { m.loading = true; m.err = null; });
+        renderHome();
+        await Promise.all(added.map(m => refreshMeter(m, { silent: true, tries: 1 })));
+        saveMeters();
+        renderHome();
+      }
     } else if (state.meters.length > 0) {
       await saveToCloud();
     }
@@ -3499,6 +3531,16 @@ async function saveDescoSessionToCloud() {
     });
   } catch (e) { console.warn('DESCO cloud save failed:', e); }
 }
+/* True when this device already has a native DESCO session, so a refresh can
+   start immediately without waiting for the cloud backup to be imported. */
+function hasLocalDescoSession() {
+  const b = descoBridge();
+  if (!b) return true;
+  try {
+    const s = JSON.parse(b.exportDescoState() || '{}');
+    return !!(s && Array.isArray(s.accounts) && s.accounts.length);
+  } catch (e) { return true; }
+}
 async function loadDescoSessionFromCloud() {
   const b = descoBridge();
   if (!b || !currentUser) return;
@@ -3510,6 +3552,7 @@ async function loadDescoSessionFromCloud() {
     const cloudAt = (cloud && cloud.updatedAt) || 0;
     if (cloudAt > localAt) {
       b.importDescoState(JSON.stringify(cloud));
+      return true;
     } else if (localAt > cloudAt) {
       await saveDescoSessionToCloud(); /* local is newer — refresh the backup */
     }
@@ -3574,6 +3617,20 @@ async function boot() {
   let loginTimer = null;
   let signedInHint = null;
   try { signedInHint = localStorage.getItem(LS_SIGNED_IN); } catch (e) {}
+  /* Start the first live refresh right away from the saved meters: it only
+     needs local data and the native bridge, so it must not wait for Firebase
+     to restore the session or for the cloud copy to arrive. Auth + cloud load
+     run alongside it instead of adding ~2s in front of it. */
+  let firstRefresh = null;
+  const endStarting = () => { if (!state.starting) return; state.starting = false; renderHome(); };
+  if (signedInHint === '1' && state.meters.length &&
+      (hasLocalDescoSession() || !state.meters.some(m => m.provider === 'desco'))) {
+    firstRefresh = refreshAllMeters();
+    firstRefresh.then(endStarting, endStarting);
+  }
+  /* Safety cap: a slow portal lookup must not keep the cards blank for long.
+     After 8s the saved values show, and the update continues. */
+  setTimeout(() => { if (state.starting) { state.starting = false; renderHome(); } }, 8000);
   /* Fast start: a device that already had a session and has cached meters
      shows the home screen at once, instead of holding the splash until
      Firebase restores the session. The auth callback below re-renders with
@@ -3605,19 +3662,40 @@ async function boot() {
       showView('home');
       renderHome();
       hideSplash();
-      await Promise.all([loadFromCloud(), loadSettingsFromCloud(), loadDescoSessionFromCloud()]);
-      applyTheme();
-      applyLang();
-      state.meters.forEach(m => { m.loading = true; m.err = null; });
-      /* After auth, trigger auto-refresh so it starts with "--"
-         and then loads live values automatically. */
-      renderHome();
+      /* Cloud restore runs alongside the refresh that already started above.
+         loadFromCloud merges into the live meter objects instead of replacing
+         them, so values the in-flight refresh produces are never thrown away. */
+      const descoJob = loadDescoSessionFromCloud();
+      const needsDescoImport = state.meters.some(m => m.provider === 'desco') && !hasLocalDescoSession();
+      Promise.all([loadFromCloud(), loadSettingsFromCloud(), descoJob])
+        .then(async ([, , imported]) => {
+          applyTheme();
+          applyLang();
+          /* The refresh above may have used an older local DESCO session. If the
+             cloud copy was newer and just replaced it, retry a DESCO refresh
+             that failed so the fresh session gets used. */
+          if (!imported || !firstRefresh) return;
+          await firstRefresh;
+          const retry = state.meters.filter(m => m.provider === 'desco' && m.err && !m.loading);
+          if (!retry.length) return;
+          retry.forEach(m => { m.loading = true; m.err = null; });
+          renderHome();
+          await Promise.all(retry.map(m => refreshMeter(m, { silent: true, tries: 1 })));
+          saveMeters();
+          renderHome();
+        })
+        .catch(() => {});
+      if (!firstRefresh) {
+        /* No early refresh (signed-out hint / no local DESCO session): start it
+           now. When the session only exists in the cloud, import it first so
+           the DESCO refresh can succeed. */
+        if (needsDescoImport) { try { await descoJob; } catch (e) {} }
+        state.meters.forEach(m => { m.loading = true; m.err = null; });
+        renderHome();
+        firstRefresh = refreshAllMeters();
+        firstRefresh.then(endStarting, endStarting);
+      }
       openSharedMeter();
-      refreshAllMeters().then(() => { state.starting = false; renderHome(); })
-        .catch(() => { state.starting = false; renderHome(); });
-      /* Safety cap: a slow portal lookup must not keep the cards blank for
-         long. After 8s the saved values show, and the update continues. */
-      setTimeout(() => { if (state.starting) { state.starting = false; renderHome(); } }, 8000);
       scheduleAlerts();
       scheduleAutoRefresh();
     } else if (authResolved) {
