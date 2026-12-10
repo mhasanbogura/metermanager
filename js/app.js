@@ -3506,9 +3506,17 @@ async function loadDescoSessionFromCloud() {
 /* ================= PWA ================= */
 window.__pp = { get state() { return state; }, refreshMeter, probeSystemType, apiGet, t, DESCO };
 function registerSw() {
-  if ('serviceWorker' in navigator) {
-    navigator.serviceWorker.register('service-worker.js').catch(() => { /* offline optional */ });
-  }
+  if (!('serviceWorker' in navigator)) return;
+  navigator.serviceWorker.register('service-worker.js')
+    /* Ask for a fresh worker on every start and every return to the app, so a
+       newly published shell is ready on the next launch (the cache-first
+       worker otherwise keeps serving the copy it already has). */
+    .then(reg => { try { reg.update(); } catch (e) {} })
+    .catch(() => { /* offline optional */ });
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState !== 'visible') return;
+    navigator.serviceWorker.getRegistration().then(reg => { if (reg) reg.update(); }).catch(() => {});
+  });
 }
 
 /* ================= boot ================= */
