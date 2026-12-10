@@ -283,7 +283,10 @@ var state = {
   meters: [],
   settings: null,
   /** When a forced update dialog is active, all meter reads must show "--" instead of live data. */
-  updatingForUpdate: false
+  updatingForUpdate: false,
+  /** True from launch until the first refresh ends: the cards show one
+      "Updating…" state, then the values, with no flash in between. */
+  starting: false
 };
 var currentView = 'home';
 var currentMeterId = null;
@@ -2047,13 +2050,13 @@ function renderHome() {
      const b = balanceOf(m);
      const low = lowBalance(m);
      const errShort = m.err ? (m.err.length > 30 ? m.err.slice(0, 29) + '…' : m.err) : '';
-     const badge = m.err ? `<span class="mc-badge err" title="${esc(m.err)}">${esc(errShort)}</span>`
+     const badge = m.loading ? `<span class="mc-badge ok">${esc(t('home.refreshing'))}</span>`
+       : m.err ? `<span class="mc-badge err" title="${esc(m.err)}">${esc(errShort)}</span>`
        : m.stale ? `<span class="mc-badge" style="background:rgba(255,196,0,.14);color:#ffc400">${esc(t('home.stale'))}</span>`
-       : m.loading ? `<span class="mc-badge ok">${esc(t('home.refreshing'))}</span>`
        : ``;
      /* While a refresh runs, keep the value already on screen and only show
         the badge, so the card never flashes back to "--". */
-     const avg = (m.avgDailyCost == null) ? `--` : `<span class="mc-avg">${esc(t('home.avg_day', { v: fmtBdt(m.avgDailyCost) }))}</span>`;
+     const avg = (state.starting || m.avgDailyCost == null) ? `--` : `<span class="mc-avg">${esc(t('home.avg_day', { v: fmtBdt(m.avgDailyCost) }))}</span>`;
      return `<div class="meter-card" draggable="true" data-id="${m.id}" onclick="window.ppOpen('${m.id}')">
            <div class="mc-top">
              <span class="mc-provider">${m.provider === 'nesco' ? 'NESCO' : 'DESCO' + (m.sys === 'unified' ? ' · Unified' : '')}</span>
@@ -2064,8 +2067,8 @@ function renderHome() {
              </div>
            </div>
        <div class="mc-number">${esc(m.nickname || m.info?.customerName || m.info?.name || '')}${(m.nickname || m.info?.customerName || m.info?.name) ? '<br>' : ''}${esc(m.accountNo || m.meterNo || m.consumerNo)}</div>
-        <div class="mc-balance ${b !== null ? (low ? 'low' : 'ok') : ''}">${(state.updatingForUpdate || (m.err && b === null)) ? '--' : (b === null ? '––' : fmtBdt(b))}${low ? ' <span style="font-size:12px;font-weight:700;color:var(--bal-low)">' + esc(t('home.low')) + '</span>' : ''}</div>
-       <div class="mc-sub"><span>${avg}</span><span>${m.readingTime ? esc(t('home.last_updated', { t: timeAgo(new Date(m.readingTime).getTime()) })) : (m.updatedAt ? esc(t('home.last_updated', { t: timeAgo(m.updatedAt) })) : esc(t('home.updated_never')))}</span>${badge}</div>
+        <div class="mc-balance ${b !== null ? (low ? 'low' : 'ok') : ''}">${(state.updatingForUpdate || state.starting || (m.err && b === null)) ? '--' : (b === null ? '––' : fmtBdt(b))}${low ? ' <span style="font-size:12px;font-weight:700;color:var(--bal-low)">' + esc(t('home.low')) + '</span>' : ''}</div>
+       <div class="mc-sub"><span>${avg}</span><span>${state.starting ? esc(t('home.last_updated', { t: '--' })) : (m.readingTime ? esc(t('home.last_updated', { t: timeAgo(new Date(m.readingTime).getTime()) })) : (m.updatedAt ? esc(t('home.last_updated', { t: timeAgo(m.updatedAt) })) : esc(t('home.updated_never'))))}</span>${badge}</div>
      </div>`;
   }).join('');
   c.innerHTML = demoBanner + `
@@ -2569,7 +2572,7 @@ function renderSettings() {
     </div>
 
     <div style="text-align:center;margin-top:40px;padding:16px 0;border-top:1px solid var(--border)">
-      <span style="font-size:11px;color:var(--text-2);font-family:serif;letter-spacing:0.5px">Version ${'1.4.13'} (build ${'1082'})</span>
+      <span style="font-size:11px;color:var(--text-2);font-family:serif;letter-spacing:0.5px">Version ${'1.4.14'} (build ${'1085'})</span>
     </div>`;
 
   const autoUpdateToggle = $('#settAutoUpdate');
@@ -3532,6 +3535,8 @@ function dailyCacheCleanup() {
 }
 async function boot() {
   loadState();
+  /* One loading state until the first refresh ends. */
+  state.starting = true;
   /* Theme first: painting the first frame with the saved theme avoids a flash
      and a full repaint right after start. */
   applyTheme();
@@ -3594,11 +3599,13 @@ async function boot() {
          and then loads live values automatically. */
       renderHome();
       openSharedMeter();
-      refreshAllMeters().then(() => renderHome());
+      refreshAllMeters().then(() => { state.starting = false; renderHome(); })
+        .catch(() => { state.starting = false; renderHome(); });
       scheduleAlerts();
       scheduleAutoRefresh();
     } else if (authResolved) {
       currentUser = null;
+      state.starting = false;
       hideSplash();
       try { if (!(await openSharedMeter())) showAuthScreen('auth-screen'); }
       catch (e) { showAuthScreen('auth-screen'); }

@@ -34,7 +34,7 @@
 > Task :app:updateVersionProperties
 
 > Task :app:updateWebVersion
-Updated web version to Version 1.4.13 (build 1082)
+Updated web version to Version 1.4.14 (build 1085)
 
 > Task :app:processDebugManifestForPackage
 > Task :app:processDebugResources
@@ -46,7 +46,7 @@ Updated web version to Version 1.4.13 (build 1082)
 > Task :app:assembleDebug
 
 > Task :app:deployApk
-Deployed Meter Manager_com.mahmuduls.metermanager_v1.4.13_build_1082.apk to C:\Google Drive\mahmudulhasandhk70\App Store\Android
+Deployed Meter Manager_com.mahmuduls.metermanager_v1.4.14_build_1085.apk to C:\Google Drive\mahmudulhasandhk70\App Store\Android
 
 > Task :app:generateReleaseNotes
-Release notes generated for v1.4.13 build 1082: 3 item(s)
+Release notes generated for v1.4.14 build 1085: 3 item(s)
