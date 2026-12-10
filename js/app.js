@@ -687,10 +687,7 @@ async function probeSystemType(accountNo, meterNo) {
 }
 function balanceOf(meter) {
   if (state && state.updatingForUpdate) return null;
-  /* During the first load keep the saved balance on screen (the badge says it
-     is being updated); only a card that never had a value shows the dash.
-     Other refreshes keep their old behaviour. */
-  if (meter.loading && !(state && state.starting)) return null;
+  if (meter.loading) return null;
   return meter.balance !== null && meter.balance !== undefined ? Number(meter.balance) : null;
 }
 function lowBalance(meter) { const b = balanceOf(meter); const th = (typeof isSharedView !== 'undefined' && isSharedView && currentView === 'meter') ? 0 : (meter.lowThreshold ?? state.settings.alertThreshold ?? LOW_BALANCE); return b !== null && b < th; }
@@ -2062,7 +2059,7 @@ function renderHome() {
        : ``;
      /* While a refresh runs, keep the value already on screen and only show
         the badge, so the card never flashes back to "--". */
-     const avg = (state.updatingForUpdate || m.avgDailyCost == null) ? `--` : `<span class="mc-avg">${esc(t('home.avg_day', { v: fmtBdt(m.avgDailyCost) }))}</span>`;
+     const avg = (state.starting || m.avgDailyCost == null) ? `--` : `<span class="mc-avg">${esc(t('home.avg_day', { v: fmtBdt(m.avgDailyCost) }))}</span>`;
      return `<div class="meter-card" draggable="true" data-id="${m.id}" onclick="window.ppOpen('${m.id}')">
            <div class="mc-top">
              <span class="mc-provider">${m.provider === 'nesco' ? 'NESCO' : 'DESCO' + (m.sys === 'unified' ? ' · Unified' : '')}</span>
@@ -2073,8 +2070,8 @@ function renderHome() {
              </div>
            </div>
        <div class="mc-number">${esc(m.nickname || m.info?.customerName || m.info?.name || '')}${(m.nickname || m.info?.customerName || m.info?.name) ? '<br>' : ''}${esc(m.accountNo || m.meterNo || m.consumerNo)}</div>
-        <div class="mc-balance ${b !== null ? (low ? 'low' : 'ok') : ''}">${state.updatingForUpdate ? '--' : (b !== null ? fmtBdt(b) : (state.starting || m.err ? '--' : '––'))}${low ? ' <span style="font-size:12px;font-weight:700;color:var(--bal-low)">' + esc(t('home.low')) + '</span>' : ''}</div>
-       <div class="mc-sub"><span>${avg}</span><span>${state.updatingForUpdate ? esc(t('home.last_updated', { t: '--' })) : (m.readingTime ? esc(t('home.last_updated', { t: timeAgo(new Date(m.readingTime).getTime()) })) : (m.updatedAt ? esc(t('home.last_updated', { t: timeAgo(m.updatedAt) })) : esc(t('home.updated_never'))))}</span>${badge}</div>
+        <div class="mc-balance ${b !== null ? (low ? 'low' : 'ok') : ''}">${(state.updatingForUpdate || state.starting || (m.err && b === null)) ? '--' : (b === null ? '––' : fmtBdt(b))}${low ? ' <span style="font-size:12px;font-weight:700;color:var(--bal-low)">' + esc(t('home.low')) + '</span>' : ''}</div>
+       <div class="mc-sub"><span>${avg}</span><span>${state.starting ? esc(t('home.last_updated', { t: '--' })) : (m.readingTime ? esc(t('home.last_updated', { t: timeAgo(new Date(m.readingTime).getTime()) })) : (m.updatedAt ? esc(t('home.last_updated', { t: timeAgo(m.updatedAt) })) : esc(t('home.updated_never'))))}</span>${badge}</div>
      </div>`;
   }).join('');
   c.innerHTML = demoBanner + `
@@ -2578,7 +2575,7 @@ function renderSettings() {
     </div>
 
     <div style="text-align:center;margin-top:40px;padding:16px 0;border-top:1px solid var(--border)">
-      <span style="font-size:11px;color:var(--text-2);font-family:serif;letter-spacing:0.5px">Version ${'1.4.18'} (build ${'1097'})</span>
+      <span style="font-size:11px;color:var(--text-2);font-family:serif;letter-spacing:0.5px">Version ${'1.4.19'} (build ${'1100'})</span>
     </div>`;
 
   const autoUpdateToggle = $('#settAutoUpdate');
@@ -3755,12 +3752,26 @@ document.addEventListener('DOMContentLoaded', boot);
   const label = pill.querySelector('.pull-refresh-text');
   const show = y => { pill.style.transform = 'translateX(-50%) translateY(' + y + 'px)'; };
   const hide = () => { pill.classList.remove('spinning'); show(-70); };
+  /* The page scrolls on <body>, not on #view-home, so the old home.scrollTop
+     check was always 0 and any upward swipe (even from the bottom of the list)
+     started a refresh. Read the real page offset instead. */
+  const pageTop = () => Math.max(
+    window.scrollY || 0,
+    document.documentElement ? document.documentElement.scrollTop : 0,
+    document.body ? document.body.scrollTop : 0
+  );
   home.addEventListener('touchstart', e => {
-    if (home.scrollTop === 0) { startY = e.touches[0].clientY; pulling = true; }
+    /* A pull can only begin with the list already at the very top and no
+       update in flight; every other touch is a normal scroll. */
+    pulling = pageTop() <= 0 && !state.starting && !state.meters.some(m => m.loading);
+    if (pulling) startY = e.touches[0].clientY;
+    else hide();
   }, { passive: true });
   home.addEventListener('touchmove', e => {
-    if (home.scrollTop > 0) { pulling = false; return; }
     if (!pulling) return;
+    /* The page scrolled during this gesture: it is a scroll, not a pull. It
+       must not turn into a refresh when the finger comes back to the top. */
+    if (pageTop() > 0) { pulling = false; hide(); return; }
     const dy = e.touches[0].clientY - startY;
     if (dy <= 0) { hide(); return; }
     label.textContent = t('home.pull_refresh');
@@ -3773,7 +3784,9 @@ document.addEventListener('DOMContentLoaded', boot);
       refreshAllMeters().then(() => { renderHome(); checkAppUpdate(); hide(); });
     }
   }, { passive: true });
-  home.addEventListener('touchend', () => { if (pulling) { pulling = false; hide(); } }, { passive: true });
+  const stopPull = () => { if (pulling) { pulling = false; hide(); } };
+  home.addEventListener('touchend', stopPull, { passive: true });
+  home.addEventListener('touchcancel', stopPull, { passive: true });
 })();
 
 
