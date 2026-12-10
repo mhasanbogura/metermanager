@@ -4,7 +4,7 @@
    background so the NEXT launch gets it. A URL with no cached copy goes to the
    network (first install, or an asset added after this worker was built).
    Cross-origin requests (fonts, analytics, portal APIs) are left alone. */
-const CACHE = 'metermanager-v38';
+const CACHE = 'metermanager-v39';
 const ASSETS = [
   './',
   './index.html',
@@ -26,7 +26,17 @@ const ASSETS = [
 ];
 
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS)).then(() => self.skipWaiting()));
+  /* no-store + a unique query per asset: GitHub Pages caches HTML for about
+     ten minutes, so a plain addAll could precache the PREVIOUS index. */
+  e.waitUntil(
+    caches.open(CACHE).then(c => Promise.all(ASSETS.map(async a => {
+      try {
+        const fresh = a + (a.indexOf('?') === -1 ? '?' : '&') + 'sw=' + CACHE;
+        const res = await fetch(fresh, { cache: 'no-store' });
+        if (res && res.ok) await c.put(a, res);
+      } catch (err) { /* offline install keeps the old cache */ }
+    }))).then(() => self.skipWaiting())
+  );
 });
 
 self.addEventListener('activate', e => {
