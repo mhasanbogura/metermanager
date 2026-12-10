@@ -2375,6 +2375,9 @@ function initUi() {
   });
   $('#btnRefreshAll').onclick = async () => {
     const el = $('#refreshIcon'); el.parentElement.classList.add('spinning');
+    /* Drop focus at once: the Android WebView paints its own gray focus
+       highlight over a focused button, which looks like a background. */
+    $('#btnRefreshAll').blur();
     refreshUserAvatar(currentUser);
     /* Hard refresh: bypass every cache. The avatar is re-read without a cache
        (above), the API calls get a fresh cache-buster, and the service worker

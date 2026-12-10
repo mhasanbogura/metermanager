@@ -107,6 +107,9 @@ public class MainActivity extends Activity {
         setContentView(R.layout.activity_main);
 
         webView = findViewById(R.id.webView);
+        /* No gray focus square from the WebView itself: buttons such as the
+           home Refresh must stay flat after a tap. */
+        if (Build.VERSION.SDK_INT >= 26) webView.setDefaultFocusHighlightEnabled(false);
 
         /* Native offline bar (same bottom bar the Mess Manager app shows). It
            lives outside the WebView, so it is visible on the splash and auth

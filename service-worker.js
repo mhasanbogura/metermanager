@@ -5,7 +5,7 @@
      cold start never waits on the wire, and the late network response still
      refreshes the cache in the background so the NEXT launch picks it up.
    Cross-origin requests (fonts, analytics, portal APIs) are left alone. */
-const CACHE = 'metermanager-v34';
+const CACHE = 'metermanager-v35';
 const NETWORK_TIMEOUT = 400;
 const ASSETS = [
   './',
