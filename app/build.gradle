@@ -138,17 +138,17 @@ task updateWebVersion {
 }
 
 // ---------------------------------------------------------------------------
-// Release notes, same four-section style as the Mess Manager releases:
-//   ## New Features / ## Improvements / ## Changes / ## Bug Fixes
-// followed by a footer "---\n\nv<version> · build <n> · <date>".
+// Release notes, same two-section style as the App Store releases:
+//   ## New Features / ## Improvements
+// Each bullet reads "- <change>: <what changed>". No other sections, no footer.
 // The notes are generated on every publishing build from the files that
 // changed since the previous release commit, so every release page differs.
 // A section with no items is left out entirely. The release task archives the
 // notes to release-notes/v<version>.md and resets RELEASE_NOTES.md to the
-// empty four-section template, so the draft starts clean for the next build.
+// empty two-section template, so the draft starts clean for the next build.
 // ---------------------------------------------------------------------------
 def emptyReleaseNotes = {
-    "## New Features\n\n- \n\n## Improvements\n\n- \n\n## Changes\n\n- \n\n## Bug Fixes\n\n- \n"
+    "## New Features\n\n- \n\n## Improvements\n\n- \n"
 }
 
 def gitCapture = { List<String> args ->
@@ -165,7 +165,7 @@ def gitCapture = { List<String> args ->
 
 task generateReleaseNotes {
     group = 'distribution'
-    description = "Writes this build's New Features / Improvements / Changes / Bug Fixes notes"
+    description = "Writes this build's New Features / Improvements notes"
     doLast {
         def repoRoot = file('..')
         def range = 'HEAD'
@@ -195,6 +195,31 @@ task generateReleaseNotes {
             n.startsWith('release-notes/') ||
             n.contains('/build/') || n.contains('build/generated')
         }
+        // A human name for the part of the app a file belongs to.
+        def areaOf = { String path ->
+            def n = path.toLowerCase()
+            if (n.contains('mainactivity') || n.startsWith('app/src/main/java/') ||
+                n.endsWith('.java') || n.contains('androidmanifest')) return 'Android app'
+            if (n.endsWith('build.gradle') || n.endsWith('settings.gradle') ||
+                n.endsWith('gradle.properties') || n.endsWith('.properties')) return 'Build'
+            if (n.endsWith('.css')) return 'Styling'
+            if (n.endsWith('.html')) return 'Pages'
+            if (n.contains('service-worker') || n.endsWith('.webmanifest')) return 'Offline support'
+            if (n.endsWith('.js')) return 'Web app'
+            if (n.endsWith('version.json')) return 'Version info'
+            if (n.endsWith('.md')) return 'Documentation'
+            return 'Project'
+        }
+        // Lines added and removed for one file.
+        def numstat = { String path ->
+            def out = gitCapture(['diff', '--numstat', range, '--', path])
+            def line = out.readLines().find { it.trim() }
+            if (!line) return [0, 0]
+            def p = line.split('\t')
+            def plus = (p.length > 0 && p[0].isInteger()) ? p[0] as int : 0
+            def minus = (p.length > 1 && p[1].isInteger()) ? p[1] as int : 0
+            [plus, minus]
+        }
 
         def files = []
         gitCapture(['diff', '--name-status', range]).readLines().each { line ->
@@ -205,38 +230,56 @@ task generateReleaseNotes {
             if (line.startsWith('??')) files << ['??', line.substring(2).trim()]
         }
 
-        def order = ['## New Features', '## Improvements', '## Changes', '## Bug Fixes']
-        def buckets = [:]
-        order.each { buckets[it] = [] }
+        def order = ['## New Features', '## Improvements']
+        // One entry per section and app area: files, added and removed lines.
+        def areas = [:]
         files.each { entry ->
             def code = entry[0]
             def path = entry[1]
             if (!path || skip(path)) return
             def added = (code == 'A' || code == '??')
             if (!added && realLines(path) == 0) return
-            def n = path.toLowerCase()
-            def section
-            if (added) section = '## New Features'
-            else if (n.endsWith('.css') || n.endsWith('.html') || n.contains('/res/')) section = '## Improvements'
-            else if (n.endsWith('.gradle') || n.endsWith('.md') || n.endsWith('.json') ||
-                    n.endsWith('.xml') || n.endsWith('.yml') || n.endsWith('.yaml')) section = '## Changes'
-            else section = '## Bug Fixes'
-            def item = added ? "- New `${path}`" : "- Updated `${path}`"
-            if (!buckets[section].contains(item)) buckets[section] << item
+            def section = added ? '## New Features' : '## Improvements'
+            def area = areaOf(path)
+            def key = section + '|' + area
+            def rec = areas[key]
+            if (!rec) {
+                rec = [section: section, area: area, files: 0, plus: 0, minus: 0, added: added]
+                areas[key] = rec
+            }
+            def counts = numstat(path)
+            if (added && counts[0] == 0) {
+                def f = new File(repoRoot, path)
+                if (f.exists()) counts[0] = f.readLines().size()
+            }
+            rec.files = rec.files + 1
+            rec.plus = rec.plus + counts[0]
+            rec.minus = rec.minus + counts[1]
+            rec.added = rec.added || added
         }
 
-        def date = new java.text.SimpleDateFormat('yyyy-MM-dd').format(new Date())
+        def buckets = [:]
+        order.each { buckets[it] = [] }
+        areas.values().sort { it.area }.each { rec ->
+            def text = []
+            if (rec.added) {
+                text << (rec.files > 1 ? "new ${rec.files} files" : 'new file')
+            } else if (rec.files > 1) {
+                text << "${rec.files} files updated"
+            }
+            if (rec.plus > 0) text << "${rec.plus} line${rec.plus == 1 ? '' : 's'} added"
+            if (rec.minus > 0) text << "${rec.minus} line${rec.minus == 1 ? '' : 's'} removed"
+            if (text.isEmpty()) text << 'updated'
+            buckets[rec.section] << "- ${rec.area}: ${text.join(', ')}"
+        }
+
         def body = new StringBuilder()
         order.each { key ->
             def items = buckets[key]
             // When a section has no items it is not shown at all.
             if (items.isEmpty()) return
-            if (items.size() > 6) {
-                items = items[0..5] + ["- and ${buckets[key].size() - 6} more file(s)".toString()]
-            }
             body << key << '\n\n' << items.join('\n') << '\n\n'
         }
-        body << '---\n\n' << "v${newVn} · build ${newVc} · ${date}\n"
         notesPath.setText(body.toString(), 'UTF-8')
         def count = buckets.values().sum { it.size() } as int
         println "Release notes generated for v${newVn} build ${newVc}: ${count} item(s)"
@@ -288,7 +331,8 @@ task uploadToGitHub {
         // empty, and the same text can never be published twice.
         def notesFile = new File(rootProject.projectDir, 'RELEASE_NOTES.md')
         def notesBody = notesFile.exists() ? notesFile.getText('UTF-8').trim() : ''
-        def releaseNotes = notesBody ? notesBody : 'Maintenance build'
+        def releaseNotes = notesBody ? notesBody :
+            "## Improvements\n\n- Maintenance build: no tracked changes\n"
         def notesDir = new File(rootProject.projectDir, 'release-notes')
         notesDir.mkdirs()
         new File(notesDir, "v${newVn}.md").setText(releaseNotes + '\n', 'UTF-8')
