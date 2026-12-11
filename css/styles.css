@@ -105,11 +105,11 @@ input, select { font-family: inherit; }
 }
 [data-theme="dark"] .topbar {
   background: var(--bg);
-  color: #e8ebf1;
+  color: rgba(232, 235, 241, 0.7);
 }
 [data-theme="oled"] .topbar {
   background: var(--bg);
-  color: #e8ebf1;
+  color: rgba(232, 235, 241, 0.7);
 }
 .brand { display: flex; align-items: center; gap: 10px; flex: 1; min-width: 0; }
 .brand-logo { width: 34px; height: 34px; border-radius: 9px; object-fit: cover; }
@@ -122,15 +122,15 @@ input, select { font-family: inherit; }
 .icon-btn {
   background: var(--icon-btn-bg, transparent); border: 0; border-radius: 10px;
   width: 40px; height: 40px; display: flex; align-items: center; justify-content: center;
-  color: #14181f; cursor: pointer; flex-shrink: 0;
+  color: rgba(20, 24, 31, 0.7); cursor: pointer; flex-shrink: 0;
   transition: background .15s ease;
   -webkit-tap-highlight-color: transparent;
 }
 [data-theme="dark"] .icon-btn {
-  color: #e8ebf1;
+  color: rgba(232, 235, 241, 0.7);
 }
 [data-theme="oled"] .icon-btn {
-  color: #e8ebf1;
+  color: rgba(232, 235, 241, 0.7);
 }
 @media (hover: hover) {
   .icon-btn:hover { background: var(--icon-btn-active, rgba(128,128,128,.18)); }
@@ -173,7 +173,8 @@ input, select { font-family: inherit; }
 /* ---------- views / pages ---------- */
 .view { padding-bottom: 40px; min-height: calc(100vh - var(--topbar-h)); }
 .page-head { display: flex; align-items: center; gap: 10px; padding: 14px 16px 6px; }
-.page-head .icon-btn { color: var(--text); }
+.page-head .icon-btn { color: rgba(20, 24, 31, 0.7); }
+[data-theme="dark"] .page-head .icon-btn, [data-theme="oled"] .page-head .icon-btn { color: rgba(232, 235, 241, 0.7); }
 .page-head h2 { font-size: 19px; }
 .page-body { padding: 12px 16px; display: flex; flex-direction: column; gap: 14px; max-width: none; margin: 0 auto; }
 .page-body.center { align-items: center; text-align: center; }
