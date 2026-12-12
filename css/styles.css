@@ -256,11 +256,12 @@ input[type="text"].wide { width: 100%; min-width: 0; margin-top: 8px; }
 .meter-card .mc-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .meter-card .mc-provider { font-size: 11px; font-weight: 700; letter-spacing: .6px; color: var(--primary-2); text-transform: uppercase; }
 .meter-card .mc-action {
-  background: none; border: 0; color: var(--text-2); width: 28px; height: 28px;
-  border-radius: 8px; display: flex; align-items: center; justify-content: center;
+  background: var(--icon-btn-bg, transparent); border: 0; color: var(--text-2); width: 28px; height: 28px;
+  border-radius: 10px; display: flex; align-items: center; justify-content: center;
   opacity: .7; flex-shrink: 0;
 }
-.meter-card .mc-action:hover { background: color-mix(in srgb, var(--primary) 12%, transparent); color: var(--primary); opacity: 1; }
+.meter-card .mc-action:hover { background: var(--icon-btn-active); color: var(--primary); opacity: 1; }
+.meter-card .mc-action:active { background: var(--icon-btn-active); }
 .meter-card .mc-action-danger:hover { background: color-mix(in srgb, var(--danger) 12%, transparent); color: var(--danger); }
 .meter-card .mc-drag { cursor: grab; opacity: .55; }
 .meter-card .mc-drag:hover { background: color-mix(in srgb, var(--primary) 12%, transparent); color: var(--primary); opacity: 1; }
