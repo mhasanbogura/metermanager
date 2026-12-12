@@ -29,7 +29,7 @@
   --icon-btn-bg: #e6eaf1;
   --icon-btn-active: #ccd3de;
   --radius: 14px;
-  --topbar-h: 60px;
+  --topbar-h: 70px;
   /* portal-style usage chart tokens */
   --series-1: #2a78d6;
   --n-400: #98a1ac;
@@ -91,7 +91,7 @@ input, select { font-family: inherit; }
 /* ---------- top bar ---------- */
 .topbar {
   position: sticky; top: 0; z-index: 40;
-  height: var(--topbar-h);
+  height: var(--topbar-h); padding-top: 10px;
   background: var(--bg);
   color: #14181f;
 }
@@ -112,7 +112,7 @@ input, select { font-family: inherit; }
   color: #e8ebf1;
 }
 .brand { display: flex; align-items: center; gap: 10px; flex: 1; min-width: 0; }
-.brand-logo { width: 34px; height: 34px; border-radius: 9px; object-fit: cover; }
+.brand-logo { width: 40px; height: 40px; border-radius: 10px; object-fit: cover; }
 /* Every app icon and avatar carries a 1px frame: dark gray in light mode,
    light gray in dark and OLED mode. */
 .brand-logo, .brand-avatar, .sett-avatar, .hero-logo, .about-logo,
@@ -502,9 +502,9 @@ table.list.hist tr.hist-month-total td:first-child { text-align: left; padding-l
 /* Same shape and size as the app icon next to it (.brand-logo): primary
    background, white uppercase initial, rounded square. */
 .brand-avatar {
-  width: 34px; height: 34px; border-radius: 9px; flex-shrink: 0;
+  width: 40px; height: 40px; border-radius: 10px; flex-shrink: 0;
   display: flex; align-items: center; justify-content: center;
-  background: var(--primary); color: #fff; font-size: 15px; font-weight: 700;
+  background: var(--primary); color: #fff; font-size: 17px; font-weight: 700;
   line-height: 1; text-transform: uppercase; overflow: hidden;
 }
 /* Gmail profile picture fills the avatar, keeping the same rounded-square

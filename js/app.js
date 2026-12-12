@@ -29,6 +29,7 @@ const I18N = {
     'add.search': 'Search', 'add.search_desc': 'Search in DESCO database', 'add.search_nes': 'Search in NESCO database',
     'add.found': 'Meter found!', 'add.checking': 'Searching…',
     'add.nickname': 'Nickname (optional)', 'add.nickname_hint': 'e.g. Home, Office',
+    'add.low_optional': 'Low balance threshold (optional)', 'add.low_hint': 'Leave empty to use the default threshold.',
     'add.notfound': 'Not found in the DESCO database. Check the number and try again.',
     'add.exists': 'This meter is already added.',
     'add.error': 'DESCO server is temporarily unreachable. Try again in a moment.',
@@ -160,6 +161,7 @@ const I18N = {
     'add.search': 'খুঁজুন', 'add.search_desc': 'ডেসকো ডাটাবেজে খুঁজুন', 'add.search_nes': 'নেসকো ডাটাবেজে খুঁজুন',
     'add.found': 'মিটার পাওয়া গেছে!', 'add.checking': 'খোঁজা হচ্ছে…',
     'add.nickname': 'ডাকনাম (ঐচ্ছিক)', 'add.nickname_hint': 'যেমন: বাসা, অফিস',
+    'add.low_optional': 'কম ব্যালেন্স সীমা (ঐচ্ছিক)', 'add.low_hint': 'খালি রাখলে ডিফল্ট সীমা ব্যবহার হবে।',
     'add.notfound': 'ডেসকো ডাটাবেজে পাওয়া যায়নি। নম্বর মিলিয়ে দেখুন।',
     'add.exists': 'এই মিটারটি আগেই যোগ করা হয়েছে।',
     'add.error': 'ডেসকো সার্ভার সাময়িকভাবে অনুপলব্ধ। একটু পরে চেষ্টা করুন।',
@@ -916,6 +918,9 @@ function showAddMeter() {
     <div class="hint" id="addHint">${esc(t('add.number.hint'))}</div>
     <label>${esc(t('add.nickname'))}</label>
     <input type="text" id="dlgNickname" placeholder="${esc(t('add.nickname_hint'))}" maxlength="30" autocomplete="off">
+    <label style="margin-top:12px">${esc(t('add.low_optional'))}</label>
+    <input type="number" id="dlgAddLow" min="0" max="99999" step="1" inputmode="numeric" placeholder="${esc(String(state.settings.alertThreshold ?? LOW_BALANCE))}">
+    <div class="hint">${esc(t('add.low_hint'))}</div>
     <div id="addStatus" style="margin-top:10px;font-size:13.5px;min-height:18px"></div>`,
     [
       { key: 'search', label: t('add.search_desc'), cls: '', fn: () => doAddMeter(prov) }
@@ -1101,6 +1106,8 @@ async function doAddMeter(prov) {
   }
   const raw = bdDigits($('#dlgMeterNo').value.trim().replace(/[\s\-]/g, ''));
   const nickname = ($('#dlgNickname')?.value || '').trim();
+  const lowRaw = ($('#dlgAddLow')?.value || '').trim();
+  const lowVal = lowRaw === '' ? null : Number(lowRaw);
   const status = $('#addStatus');
   const btn = $('#dlgActions [data-act="search"]');
   if (!raw) { status.textContent = t('add.number.hint'); return; }
@@ -1146,6 +1153,7 @@ async function doAddMeter(prov) {
         info: r.info, balance: null, readingTime: null, updatedAt: null, err: null, loading: true
       };
     }
+    if (lowVal !== null && !isNaN(lowVal)) meter.lowThreshold = lowVal;
     state.meters.push(meter); saveMeters();
     closeDialog(); renderHome();
     await refreshMeter(meter, { silent: true });
@@ -2144,19 +2152,67 @@ window.ppRemove = id => {
 window.ppEditMeter = id => {
   const m = state.meters.find(x => x.id === id);
   if (!m) return;
+  let prov = m.provider === 'nesco' ? 'nesco' : 'desco';
+  const curNum = bdDigits(String(m.consumerNo || m.accountNo || m.meterNo || ''));
   openDialog(t('edit.title'), `
-    <label>${esc(t('edit.nickname'))}</label>
+    <label>${esc(t('add.provider'))}</label>
+    <div id="editProvider" style="display:flex;gap:8px;margin-bottom:12px">
+      <button type="button" class="btn secondary sm prov-btn" data-prov="desco" style="flex:1">${esc(t('meter.desco'))}</button>
+      <button type="button" class="btn secondary sm prov-btn" data-prov="nesco" style="flex:1">${esc(t('meter.nesco'))}</button>
+    </div>
+    <label>${esc(t('add.number'))}</label>
+    <input type="text" id="dlgEditNo" value="${esc(curNum)}" inputmode="numeric" maxlength="14" autocomplete="off">
+    <div class="hint" id="editHint">${esc(t('add.number.hint'))}</div>
+    <label style="margin-top:12px">${esc(t('edit.nickname'))}</label>
     <input type="text" id="dlgEditNick" value="${esc(m.nickname || '')}" placeholder="${esc(t('edit.nickname_hint'))}" maxlength="30" autocomplete="off">
     <label style="margin-top:12px">${esc(t('edit.low_threshold'))}</label>
     <input type="number" id="dlgEditLow" value="${m.lowThreshold ?? state.settings.alertThreshold ?? LOW_BALANCE}" min="0" max="99999" step="1" inputmode="numeric">`, [
     { key: 'cancel', label: t('btn.cancel'), cls: 'secondary', fn: closeDialog },
     { key: 'save', label: t('btn.ok'), cls: 'primary', fn: () => {
+      const num = bdDigits($('#dlgEditNo').value.trim().replace(/[\s\-]/g, ''));
+      const hint = $('#editHint');
+      if (!num) { hint.textContent = t('add.number.hint'); return; }
+      if (prov === 'nesco' && !/^\d{8,11}$/.test(num)) { hint.textContent = 'NESCO consumer number is 8 to 11 digits.'; return; }
+      if (prov === 'desco' && !/^\d{8,12}$/.test(num)) { hint.textContent = t('add.number.hint'); return; }
+      const dup = state.meters.some(x => x.id !== m.id && x.provider === prov &&
+        (x.consumerNo === num || x.accountNo === num || x.meterNo === num));
+      if (dup) { hint.textContent = t('add.exists'); return; }
       m.nickname = $('#dlgEditNick').value.trim();
       const newLow = Number($('#dlgEditLow').value);
       m.lowThreshold = isNaN(newLow) ? (state.settings.alertThreshold ?? LOW_BALANCE) : newLow;
+      const changed = prov !== m.provider || num !== curNum;
+      if (changed) {
+        m.provider = prov;
+        m.accountId = null; m.sys = null; m.info = null; m.history = []; m.monthlyUsage = [];
+        m.balance = null; m.readingTime = null; m.lastReading = null; m.avgDailyCost = null;
+        m.dailyData = null; m.err = null; m.stale = false; m.loading = true;
+        if (prov === 'nesco') {
+          m.consumerNo = num;
+          delete m.accountNo;
+          delete m.meterNo;
+        } else {
+          delete m.consumerNo;
+          if (num.length === 8) { m.accountNo = num; delete m.meterNo; }
+          else { m.meterNo = num; delete m.accountNo; }
+        }
+      }
       saveMeters(); closeDialog(); renderHome();
+      if (changed) {
+        refreshMeter(m, { silent: true }).then(() => {
+          if (currentView === 'meter') renderMeterDetail(); else renderHome();
+        }).catch(() => {});
+      }
     }}
   ]);
+  $$('#editProvider .prov-btn').forEach(b => {
+    b.onclick = () => {
+      prov = b.dataset.prov;
+      $$('#editProvider .prov-btn').forEach(x => x.style.outline = x === b ? '3px solid var(--primary)' : '');
+      $('#editHint').textContent = prov === 'nesco' ? t('add.nesco_hint') : t('add.number.hint');
+    };
+  });
+  const picked = $('#editProvider .prov-btn[data-prov="' + prov + '"]');
+  if (picked) picked.style.outline = '3px solid var(--primary)';
   if (window.visualViewport) {
     const scrollInput2 = () => { const el = document.activeElement; if (el && el.tagName === 'INPUT') el.scrollIntoView({ block: 'nearest' }); };
     window.visualViewport.addEventListener('resize', scrollInput2);
@@ -2575,7 +2631,7 @@ function renderSettings() {
     </div>
 
     <div style="text-align:center;margin-top:40px;padding:16px 0;border-top:1px solid var(--border)">
-      <span style="font-size:11px;color:var(--text-2);font-family:serif;letter-spacing:0.5px">Version ${'1.4.26'} (build ${'1121'})</span>
+      <span style="font-size:11px;color:var(--text-2);font-family:serif;letter-spacing:0.5px">Version ${'1.4.27'} (build ${'1124'})</span>
     </div>`;
 
   const autoUpdateToggle = $('#settAutoUpdate');
