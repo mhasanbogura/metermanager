@@ -105,11 +105,11 @@ input, select { font-family: inherit; }
 }
 [data-theme="dark"] .topbar {
   background: var(--bg);
-  color: rgba(232, 235, 241, 0.7);
+  color: #e8ebf1;
 }
 [data-theme="oled"] .topbar {
   background: var(--bg);
-  color: rgba(232, 235, 241, 0.7);
+  color: #e8ebf1;
 }
 .brand { display: flex; align-items: center; gap: 10px; flex: 1; min-width: 0; }
 .brand-logo { width: 34px; height: 34px; border-radius: 9px; object-fit: cover; }
