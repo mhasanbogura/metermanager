@@ -117,7 +117,7 @@ input, select { font-family: inherit; }
    light gray in dark and OLED mode. */
 .brand-logo, .brand-avatar, .sett-avatar, .hero-logo, .about-logo,
 .auth-logo, .auth-logo-sm, .splash-screen img { border: 1px solid var(--icon-border); }
-.brand-text strong { display: block; font-size: 16px; line-height: 1.2; }
+.brand-text strong { display: block; font-size: 19px; line-height: 1.2; }
 .brand-text small { opacity: .85; font-size: 11px; }
 .icon-btn {
   background: var(--icon-btn-bg, transparent); border: 0; border-radius: 10px;
