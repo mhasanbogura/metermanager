@@ -1394,7 +1394,7 @@ async function renderMeterDetail() {
   if (!m) { showView('home'); return; }
   c.innerHTML = `
     <div class="page-head">
-      <h2 style="font-size:19px;flex:1">${esc(m.nickname || m.info?.customerName || m.info?.name || m.accountNo || m.meterNo || m.consumerNo)}</h2>
+      <h2 style="flex:1">${esc(m.nickname || m.info?.customerName || m.info?.name || m.accountNo || m.meterNo || m.consumerNo)}</h2>
       <button class="icon-btn" style="width:34px;height:34px" onclick="window.ppRemove('${m.id}')" title="${esc(t('btn.remove'))}"><svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor"><path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"/></svg></button>
       <button class="icon-btn" style="width:34px;height:34px" onclick="window.ppEditMeter('${m.id}')" title="${esc(t('btn.edit'))}"><svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor"><path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04a1 1 0 000-1.41l-2.34-2.34a1 1 0 00-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/></svg></button>
     </div>
@@ -2575,7 +2575,7 @@ function renderSettings() {
     </div>
 
     <div style="text-align:center;margin-top:40px;padding:16px 0;border-top:1px solid var(--border)">
-      <span style="font-size:11px;color:var(--text-2);font-family:serif;letter-spacing:0.5px">Version ${'1.4.25'} (build ${'1118'})</span>
+      <span style="font-size:11px;color:var(--text-2);font-family:serif;letter-spacing:0.5px">Version ${'1.4.26'} (build ${'1121'})</span>
     </div>`;
 
   const autoUpdateToggle = $('#settAutoUpdate');
